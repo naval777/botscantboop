@@ -345,9 +345,30 @@ app.post('/api/boop', async (c) => {
     })
   }
 
+  const cert = await db
+    .prepare(
+      `UPDATE handles
+       SET time = ?,
+           style = ?,
+           total_boops = total_boops + 1,
+           best_reflex_ms = CASE
+             WHEN best_reflex_ms IS NULL OR ? < best_reflex_ms THEN ?
+             ELSE best_reflex_ms
+           END
+       WHERE owner = ?
+       RETURNING handle, time, style, did,
+                 profile_url AS profileUrl,
+                 total_boops AS totalBoops,
+                 best_reflex_ms AS bestReflexMs,
+                 created_at AS createdAt`,
+    )
+    .bind(time, style, ms, ms, owner)
+    .first<Certificate>()
+
   let groupData: GroupRollCall | null = null
   if (groupId) {
-    const entryName = sanitizeShortText(body.name, 28) || 'Someone'
+    const entryName =
+      sanitizeShortText(body.name, 28) || (body.name === undefined ? cert?.handle : '') || 'Someone'
     await db
       .prepare(
         `INSERT INTO group_entries (group_id, owner, name, style, ms, time, kind, note)
@@ -369,26 +390,6 @@ app.post('/api/boop', async (c) => {
     }
   }
 
-  const cert = await db
-    .prepare(
-      `UPDATE handles
-       SET time = ?,
-           style = ?,
-           total_boops = total_boops + 1,
-           best_reflex_ms = CASE
-             WHEN best_reflex_ms IS NULL OR ? < best_reflex_ms THEN ?
-             ELSE best_reflex_ms
-           END
-       WHERE owner = ?
-       RETURNING handle, time, style, did,
-                 profile_url AS profileUrl,
-                 total_boops AS totalBoops,
-                 best_reflex_ms AS bestReflexMs,
-                 created_at AS createdAt`,
-    )
-    .bind(time, style, ms, ms, owner)
-    .first<Certificate>()
-
   const token = uuid()
   await db
     .prepare('INSERT INTO sessions (token, owner, boop, expires) VALUES (?, ?, ?, ?)')
@@ -404,10 +405,27 @@ app.post('/api/boop', async (c) => {
   })
 })
 
+async function resolveSenderName(
+  db: D1Database,
+  owner: string,
+  rawName: unknown,
+): Promise<string> {
+  const cleaned = sanitizeShortText(rawName, 28)
+  if (cleaned) return cleaned
+  if (rawName === undefined || rawName === null) {
+    const handle = await db
+      .prepare('SELECT handle FROM handles WHERE owner = ?')
+      .bind(owner)
+      .first<string>('handle')
+    if (handle) return handle
+  }
+  return 'Someone'
+}
+
 app.post('/api/duel', async (c) => {
   const { owner, boop } = await requireSession(c)
   const body = await readJson<{ name?: unknown; greeting?: unknown }>(c)
-  const name = sanitizeShortText(body.name, 28) || 'Someone'
+  const name = await resolveSenderName(c.env.DB, owner, body.name)
   const greeting = sanitizeShortText(body.greeting, 80)
 
   await consumeLimit(c.env.DB, 'share:' + owner, 15)
@@ -473,7 +491,7 @@ app.post('/api/duel/:id/note', async (c) => {
 app.post('/api/group', async (c) => {
   const { owner, boop } = await requireSession(c)
   const body = await readJson<{ title?: unknown; name?: unknown; greeting?: unknown }>(c)
-  const hostName = sanitizeShortText(body.name, 28) || 'Someone'
+  const hostName = await resolveSenderName(c.env.DB, owner, body.name)
   const title = sanitizeShortText(body.title, 48) || `${hostName}'s Holiday Roll-Call`
   const greeting = sanitizeShortText(body.greeting, 80)
 

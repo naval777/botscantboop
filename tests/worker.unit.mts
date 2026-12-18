@@ -713,6 +713,39 @@ describe('Worker production hardening, routing, stats, SSE, OG cards, and cron c
     assert.equal(restored.boop.style, 'santa')
     assert.equal(restored.duel?.id, cardDuel.id)
     assert.equal(restored.duel?.greeting, 'Merry Christmas — 100% human!')
+
+    // Claiming a handle automatically provides the default duel sender name when omitted,
+    // while explicit empty string still allows anonymous "Someone".
+    await worker.fetch(
+      postJson(
+        'http://localhost/api/claim',
+        { handle: 'santa-clause' },
+        { Authorization: `Bearer ${hostScan.token}` },
+      ),
+      env,
+      ctx,
+    )
+    const autoNamed = (await (
+      await worker.fetch(
+        postJson('http://localhost/api/duel', {}, { Authorization: `Bearer ${hostScan.token}` }),
+        env,
+        ctx,
+      )
+    ).json()) as { name: string }
+    assert.equal(autoNamed.name, 'santa-clause')
+
+    const explicitAnon = (await (
+      await worker.fetch(
+        postJson(
+          'http://localhost/api/duel',
+          { name: '' },
+          { Authorization: `Bearer ${hostScan.token}` },
+        ),
+        env,
+        ctx,
+      )
+    ).json()) as { name: string }
+    assert.equal(explicitAnon.name, 'Someone')
   })
 })
 

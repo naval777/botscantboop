@@ -179,7 +179,10 @@ function App() {
       api<Scan & { duel?: Duel | null }>('session', undefined, savedToken)
         .then((restored) => {
           record({ token: restored.token, boop: restored.boop, cert: restored.cert })
-          if (restored.cert && !partner) show(restored.cert)
+          if (restored.cert) {
+            if (!partner) show(restored.cert)
+            setJoinName((prev) => prev || restored.cert!.handle)
+          }
           if (restored.duel && !duelId && !groupId && !partner) send(restored.duel)
         })
         .catch(() => clearSessionToken())
@@ -755,6 +758,8 @@ function App() {
                   onSync={syncExistingPasskey}
                   claimed={(data) => {
                     show(data)
+                    record((prev) => (prev ? { ...prev, cert: data } : prev))
+                    setJoinName((prev) => prev || data.handle)
                     go('certificate')
                     play('win')
                   }}

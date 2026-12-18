@@ -592,7 +592,7 @@ export function Share({
   holiday?: boolean
   onSent: (duel: Duel) => void
 }) {
-  const [name, write] = useState(() => localStorage.getItem('booperName') || '')
+  const [name, write] = useState(() => localStorage.getItem('booperName') || scan.cert?.handle || '')
   const [greeting, writeGreeting] = useState('')
   const [copied, set] = useState(false)
   const [copiedBlurb, setCopiedBlurb] = useState(false)
@@ -747,7 +747,9 @@ export function GroupCreate({
   holiday?: boolean
   onCreated: (group: GroupRollCall) => void
 }) {
-  const [name, writeName] = useState(() => localStorage.getItem('booperName') || '')
+  const [name, writeName] = useState(
+    () => localStorage.getItem('booperName') || scan.cert?.handle || '',
+  )
   const [title, writeTitle] = useState(holiday ? 'Holiday Group Roll-Call' : 'Group Chat Roll-Call')
   const [greeting, writeGreeting] = useState(
     holiday ? 'Prove you’re still made of meat before 2027!' : '',
