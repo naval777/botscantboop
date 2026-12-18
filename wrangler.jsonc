@@ -10,6 +10,24 @@
     "run_worker_first": true
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "botscantboop", "database_id": "local" }
-  ]
+    {
+      "binding": "DB",
+      "database_name": "botscantboop",
+      "database_id": "c1561a94-f73a-42e7-b8e5-0c981dd200da",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "routes": [
+    { "pattern": "botscantboop.com", "custom_domain": true },
+    { "pattern": "www.botscantboop.com", "custom_domain": true },
+    { "pattern": "ismadeofmeat.com", "custom_domain": true },
+    { "pattern": "www.ismadeofmeat.com", "custom_domain": true },
+    { "pattern": "*.ismadeofmeat.com/*", "zone_name": "ismadeofmeat.com" }
+  ],
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAG2aKYZz8edwlBKo"
+  }
 }

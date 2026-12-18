@@ -15,7 +15,7 @@ function Gradient({ id, colors }: { id: string; colors: string[] }) {
 
 const head =
   'M43 140 Q28 0 69 13 Q95 17 140 59 Q153 54 178 53 Q165 45 168 39 Q169 34 199 47 Q194 33 199 31 Q205 29 223 50 L253 57 Q307 10 333 13 Q370 17 357 141 C428 245 329 302 200 302 C67 302 -27 245 43 140Z'
-export function Cat() {
+export function Cat({ holiday = false }: { holiday?: boolean }) {
   const id = useId()
   return (
     <svg
@@ -101,6 +101,87 @@ export function Cat() {
         />
         <path stroke="#fff6ee" fill="none" strokeWidth="6" d="M179 193 Q182 188 190 189" />
       </g>
+      {holiday && (
+        <g transform="translate(115 -42) rotate(-7 85 55)">
+          <path
+            d="M36 96 Q78 8 156 54 Q118 68 124 96 Z"
+            fill="#ef3d56"
+            strokeWidth="9"
+          />
+          <circle cx="156" cy="54" r="18" fill="#fffdf6" strokeWidth="8" />
+          <rect x="26" y="84" width="112" height="24" rx="12" fill="#fffdf6" strokeWidth="8" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+export function Santa() {
+  const id = useId()
+  return (
+    <svg
+      viewBox="0 0 400 320"
+      className="santa"
+      stroke={ink}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <defs>
+        <Gradient id={id + 'hat'} colors={['#ff6b7a', '#eb314c', '#b91b3b']} />
+        <Gradient id={id + 'skin'} colors={['#ffe6cf', '#ffd2b2', '#f7b692']} />
+        <Gradient id={id + 'beard'} colors={['#ffffff', '#fff8ee', '#e9dff4']} />
+        <Gradient id={id + 'nose'} colors={['#ff99ab', '#f24362', '#c82047']} />
+        <Gradient id={id + 'eye'} colors={['#29173e', '#241437', '#6e4069']} />
+      </defs>
+      {/* Pom-pom and red Santa hat */}
+      <path
+        d="M84 122 C110 24 252 10 318 82 C336 101 344 128 334 148 C306 130 282 116 266 112 L94 126 Z"
+        fill={'url(#' + id + 'hat)'}
+        strokeWidth="10"
+      />
+      <path d="M134 74 Q194 42 260 66" fill="none" stroke="#ff9aa6" strokeWidth="7" opacity=".7" />
+      <circle cx="336" cy="144" r="26" fill="#fffdf8" strokeWidth="9" />
+      {/* Fluffy beard behind chin */}
+      <path
+        d="M72 178 C54 246 106 306 200 308 C294 306 346 246 328 178 C312 166 286 168 200 168 C114 168 88 166 72 178 Z"
+        fill={'url(#' + id + 'beard)'}
+        strokeWidth="10"
+      />
+      {/* Face */}
+      <ellipse cx="200" cy="164" rx="108" ry="82" fill={'url(#' + id + 'skin)'} strokeWidth="10" />
+      {/* White fluffy hat brim */}
+      <path
+        d="M72 116 C92 92 308 92 328 116 C338 134 324 150 302 146 C244 134 156 134 98 146 C76 150 62 134 72 116 Z"
+        fill="#fffdf8"
+        strokeWidth="10"
+      />
+      {/* Rosy cheeks, eyebrows & eyes */}
+      {[false, true].map((right) => (
+        <g key={String(right)} transform={right ? 'translate(400 0) scale(-1 1)' : ''}>
+          <ellipse cx="122" cy="192" rx="24" ry="13" stroke="none" fill="#ff8f9c" opacity=".68" />
+          <path d="M126 146 Q146 134 168 144" fill="none" stroke="#fffdf8" strokeWidth="12" />
+          <path d="M126 146 Q146 134 168 144" fill="none" strokeWidth="4" opacity=".45" />
+          <g className="eye" stroke="none">
+            <ellipse cx="148" cy="172" rx="18" ry="22" fill={'url(#' + id + 'eye)'} />
+            <circle cx={right ? 154 : 142} cy="164" r="6.5" fill="#fff" />
+            <circle cx={right ? 142 : 155} cy="176" r="3.4" fill="#fff" />
+          </g>
+          <path className="happyEye" d="M128 176 Q148 152 168 176" fill="none" strokeWidth="9" />
+        </g>
+      ))}
+      {/* Jolly smile & fluffy moustache */}
+      <path d="M174 226 Q200 256 226 226 Z" fill="#e65a73" strokeWidth="7" />
+      <path
+        d="M200 202 C172 186 122 194 108 222 C132 238 172 234 200 218 C228 234 268 238 292 222 C278 194 228 186 200 202 Z"
+        fill="#fffdf8"
+        strokeWidth="9"
+      />
+      {/* Shiny boopable Santa nose */}
+      <g className="nose">
+        <ellipse cx="200" cy="198" rx="30" ry="23" fill={'url(#' + id + 'nose)'} strokeWidth="8" />
+        <path stroke="#fff5f7" fill="none" strokeWidth="6" d="M184 191 Q190 185 200 186" />
+      </g>
     </svg>
   )
 }
@@ -168,9 +249,10 @@ export function Probe({ side, text }: { side: 'left' | 'right'; text: string }) 
   )
 }
 
-export function Sprite({ kind }: { kind: Style }) {
+export function Sprite({ kind, holiday = false }: { kind: Style; holiday?: boolean }) {
   const id = useId()
-  if (kind === 'cat') return <Cat />
+  if (kind === 'cat') return <Cat holiday={holiday} />
+  if (kind === 'santa') return <Santa />
   const gold = 'url(#' + id + 'gold)'
   const metal = 'url(#' + id + 'metal)'
   const red = 'url(#' + id + 'red)'
@@ -204,6 +286,13 @@ export function Sprite({ kind }: { kind: Style }) {
           <rect x="9" y="78" width="102" height="13" rx="6" fill={gold} />
           <path stroke="#fffce4" d="M40 45 Q42 32 52 29 M39 53L39 55M21 83H54" />
           <path stroke="#b85920" d="M32 68H88" strokeWidth="2" />
+          {holiday && (
+            <g>
+              <path d="M60 15 Q74 4 86 16 Q72 22 60 15 Z" fill="#2cb67d" strokeWidth="3" />
+              <path d="M60 15 Q46 4 34 16 Q48 22 60 15 Z" fill="#2cb67d" strokeWidth="3" />
+              <circle cx="60" cy="17" r="5" fill="#ef3d56" strokeWidth="2.5" />
+            </g>
+          )}
         </>
       ) : kind === 'arcade' ? (
         <>
@@ -258,6 +347,15 @@ export function Icon({ name }: { name: string }) {
         <path d="M5 5L19 19M19 5L5 19" />
       ) : name === 'code' ? (
         <path d="M7 7L2 12L7 17 M17 7L22 12L17 17 M14 4L10 20" />
+      ) : name === 'snow' ? (
+        <path d="M12 2V22 M2 12H22 M4.9 4.9L19.1 19.1 M19.1 4.9L4.9 19.1" />
+      ) : name === 'users' ? (
+        <>
+          <circle cx="9" cy="8" r="3.5" />
+          <path d="M2.5 19C2.5 15.5 5.3 13.5 9 13.5C12.7 13.5 15.5 15.5 15.5 19" />
+          <circle cx="16.8" cy="9" r="2.6" />
+          <path d="M16.5 13.8C19.2 14.1 21.5 15.8 21.5 19" />
+        </>
       ) : (
         <path d="M7 8C7 2 17 2 17 8C17 12 12 12 12 15M12 20V19.5" />
       )}
@@ -266,15 +364,47 @@ export function Icon({ name }: { name: string }) {
 }
 
 export function Burst({ style }: { style: Style }) {
-  const sound = { cat: 'Mrrp!', bell: 'Ding!', arcade: 'Boop!', stamp: 'Bam!' }[style]
+  const sound = {
+    cat: 'Mrrp!',
+    bell: 'Ding!',
+    arcade: 'Boop!',
+    stamp: 'Bam!',
+    santa: 'Ho-ho!',
+  }[style]
   return (
     <div className="burst" aria-hidden="true">
       {Array.from({ length: 12 }, (_, i) => (
         <i key={i} style={{ '--angle': i * 30 + 'deg' } as CSSProperties}>
-          {i % 2 ? '✦' : style === 'cat' ? '♥' : '★'}
+          {i % 2 ? '✦' : style === 'cat' ? '♥' : style === 'santa' ? '❄' : '★'}
         </i>
       ))}
       <b>{sound}</b>
+    </div>
+  )
+}
+
+export function Confetti({ kind = 'win' }: { kind?: 'win' | 'pair' }) {
+  const glyphs = kind === 'pair' ? ['♥', '✦', '★', '●'] : ['✦', '★', '●', '◆']
+  return (
+    <div className={'confetti ' + kind} aria-hidden="true">
+      {Array.from({ length: 18 }, (_, i) => {
+        const angle = (i * 20 - 170) + (i % 3) * 6
+        const dist = 120 + (i % 4) * 38
+        return (
+          <i
+            key={i}
+            style={
+              {
+                '--a': angle + 'deg',
+                '--d': dist + 'px',
+                '--t': (i % 5) * 45 + 'ms',
+              } as CSSProperties
+            }
+          >
+            {glyphs[i % glyphs.length]}
+          </i>
+        )
+      })}
     </div>
   )
 }

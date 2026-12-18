@@ -35,6 +35,22 @@ try {
   })
   const { writeFile } = await import('node:fs/promises')
   await writeFile('public/cat.svg', favicon)
+
+  await page.goto('http://localhost:5173/c')
+  await page.waitForSelector('.registry')
+  const seal = await page
+    .locator('.bureauBrand svg')
+    .evaluate((el) => new XMLSerializer().serializeToString(el))
+  await writeFile('public/inspector.svg', seal)
+  await page.addStyleTag({
+    content: `
+    .bureauHead, .bureauFoot, .registry form, .registry a {display:none}
+    .registry p {font-size:24px}
+    .registry .typeLabel {font-size:20px}
+  `,
+  })
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: 'public/share/department.png', scale: 'css' })
 } finally {
   await browser.close()
 }

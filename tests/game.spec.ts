@@ -17,6 +17,15 @@ test('play four boopers, mute, open help and escape the bot slot', async ({ page
   await page.getByText('Beep boop, goodbye').click()
   await page.reload()
   await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  // Verify desktop keyboard shortcut switches toy and boops via Space
+  await page.keyboard.press('2')
+  await expect(page.getByText('Brass Bell', { exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.keyboard.press('Space')
+  await expect(page.locator('.tier')).toBeVisible()
+  await page.getByText('Boop again').click()
   for (const name of ['Cat Nose', 'Brass Bell', 'Big Red', 'Deli Stamp']) {
     await page.getByText(name, { exact: true }).click()
     await page.locator('.target').click()
@@ -40,18 +49,39 @@ test('claim, share public trophy, set DID and refresh with the same device', asy
   await field.fill(handle)
   await field.press('Enter')
   await expect(page.locator('.fresh')).toHaveText('Prime Cut')
+  await expect(page.locator('.freshMeter span.filled')).toHaveCount(4)
+  await expect(page.locator('.countdown')).toContainText('Prime Cut')
+  await expect(page.getByRole('button', { name: 'Save card image (PNG)' })).toBeVisible()
+  await expect(page.locator('div.certificate')).toContainText('1 boop')
   const url = await page.getByLabel('Share link').inputValue()
   await page.locator('summary').click()
   const did = 'did:plc:' + 'a'.repeat(24)
   await page.getByLabel('Bluesky DID').fill(did)
   await page.getByText('Save DID').click()
   await expect(page.getByText('Save DID')).toBeDisabled()
+  const profileUrl = 'https://gravatar.com/' + handle
+  await page.getByLabel('Any profile URL (rel="me")').fill(profileUrl)
+  await page.getByText('Save profile').click()
+  await expect(page.getByText('Save profile')).toBeDisabled()
+  await expect(page.locator('.boundProfile')).toHaveAttribute('rel', 'me noopener noreferrer')
+  await expect(page.locator('.statusPills')).toContainText('Bluesky')
+  await expect(page.locator('.statusPills')).toContainText('rel="me"')
   await scan(page)
   await page.getByText('View my Meat Certificate').click()
+  await expect(page.locator('div.certificate')).toContainText('2 boops')
+  await expect(page.locator('.boundProfile')).toContainText('gravatar.com/' + handle)
   await expect(page.getByLabel('Bluesky DID')).toHaveValue(did)
   const other = await browser.newPage()
   await other.goto(url)
   await expect(other.locator('.fresh')).toBeVisible()
+  await expect(other.locator('div.certificate')).toContainText('2 boops')
+  await expect(other.locator('.boundProfile')).toHaveAttribute('href', profileUrl)
+  await expect(other.locator('head link[rel="me"]')).toHaveAttribute('href', profileUrl)
+  const certOgImage = await other.locator('meta[property="og:image"]').getAttribute('content')
+  expect(certOgImage).toContain('/api/og/cert/' + handle + '.png')
+  const ogRes = await other.request.get(certOgImage!)
+  expect(ogRes.status()).toBe(200)
+  expect(ogRes.headers()['content-type']).toContain('image/png')
   await expect(other.getByLabel('Bluesky DID')).toHaveCount(0)
   await other.getByText('Boop with ' + handle).click()
   await expect(other.locator('.target')).toBeVisible()
@@ -88,6 +118,8 @@ for (const bot of [true, false]) {
       await expect(page.getByText('Mutual Boop!')).toBeVisible()
       await expect(friend.locator('.players')).toContainText('Naval')
       await expect(page.locator('.players')).toContainText('You')
+      await expect(page.locator('.verdict')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Save card image (PNG)' })).toBeVisible()
     }
     await friend.close()
   })
@@ -132,4 +164,81 @@ test('retina artwork and source menu on desktop and mobile', async ({ browser })
     await dialog.getByRole('button', { name: 'Close' }).click()
   }
   await page.close()
+})
+
+test('holiday mode Santa booper, group roll-call live SSE, and illustrated guide page', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/')
+  // Toggle Winter Holiday Mode on and boop Santa
+  const holidayBtn = page.getByRole('button', { name: 'Holiday mode' })
+  if ((await holidayBtn.getAttribute('aria-pressed')) !== 'true') {
+    await holidayBtn.click()
+  }
+  await expect(holidayBtn).toHaveAttribute('aria-pressed', 'true')
+  await page.getByText('Santa', { exact: true }).click()
+  await page.locator('.target').click()
+  await expect(page.getByText('Confirmed', { exact: false })).toBeVisible()
+
+  // Launch a Group Chat Roll-Call and watch a friend join live over SSE
+  await page.getByRole('button', { name: 'Start a group chat roll-call' }).click()
+  await page.getByLabel('Your name (optional)').fill('Naval')
+  await page.getByLabel('Roll-call title').fill('Christmas Couch Crew')
+  await page.getByRole('button', { name: 'Create group roll-call' }).click()
+  await expect(page.locator('.leaderboard li')).toHaveCount(1)
+  const groupUrl = await page.getByLabel('Share link').inputValue()
+
+  const cousin = await browser.newPage()
+  await cousin.goto(groupUrl)
+  await expect(cousin.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /\/api\/og\/group\/.+\.png/,
+  )
+  await cousin.getByLabel('Your name for roll-call').fill('Priya')
+  await cousin.locator('.target').click()
+  await expect(cousin.locator('.leaderboard li')).toHaveCount(2)
+  await expect(page.locator('.leaderboard li')).toHaveCount(2)
+  await expect(page.locator('.leaderboard')).toContainText('Priya')
+  await cousin.close()
+
+  // Navigate to the full illustrated /how-it-works guide from the menu
+  await page.getByRole('button', { name: 'How it works' }).click()
+  await page.getByRole('button', { name: 'Read the full illustrated guide →' }).click()
+  await expect(page).toHaveURL(/\/how-it-works$/)
+  await expect(page.getByText("How does tapping a nose prove you're human?")).toBeVisible()
+  await page.getByRole('button', { name: 'Go boop something →' }).click()
+})
+
+test('registry lookup, public refresh link and shareable certificate editions', async ({
+  page,
+}) => {
+  await scan(page)
+  await page.getByText('Claim my Meat Certificate').click()
+  const handle = 'record-' + Date.now()
+  await page.getByLabel('Public handle').fill(handle)
+  await page.getByText('Stamp my certificate').click()
+  await page.getByRole('button', { name: 'Deep Thinker' }).click()
+  const link = await page.getByLabel('Share link').inputValue()
+  expect(link).toContain('?edition=thinker')
+  await page.goto(link)
+  await expect(page.locator('.certificate.thinker')).toBeVisible()
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /edition=thinker/,
+  )
+  const refresh = page.getByRole('link', { name: 'Is this you? Boop to refresh →' })
+  await expect(refresh).toHaveAttribute('href', new URL('/', link).href)
+  await page.getByRole('button', { name: 'Certified Couch Potato' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save card image (PNG)' }).click()
+  expect((await download).suggestedFilename()).toContain('potato.png')
+  await page.getByRole('link', { name: 'Look up a certificate' }).click()
+  await expect(page.locator('.registry')).toBeVisible()
+  await expect(page.locator('.sky')).toHaveCount(0)
+  await page.getByLabel('Public handle').fill('@' + handle)
+  await page.getByRole('button', { name: 'Look up →' }).click()
+  await expect(page.locator('div.certificate')).toContainText(handle)
+  await refresh.click()
+  await expect(page.locator('.target')).toBeVisible()
 })

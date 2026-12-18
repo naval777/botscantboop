@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 
 // Keep the drawing in CSS pixels. Only the backing buffer changes on a Retina screen.
 function landscape(canvas: HTMLCanvasElement) {
@@ -190,7 +190,21 @@ function landscape(canvas: HTMLCanvasElement) {
   }
 }
 
-export function Sky() {
+const FLAKES = Array.from({ length: 28 }, (_, i) => ({
+  x: (i * 37 + 11) % 98,
+  size: 4 + (i % 4) * 2.2,
+  dur: 7 + (i % 6) * 2.1,
+  delay: -(i * 0.73),
+  drift: (i % 2 ? 1 : -1) * (16 + (i % 5) * 9),
+}))
+
+const FIREWORKS = [
+  { x: 18, y: 22, delay: '0s', color: '#ffdf56' },
+  { x: 82, y: 18, delay: '2.4s', color: '#61ffae' },
+  { x: 64, y: 28, delay: '4.8s', color: '#ff8ec7' },
+]
+
+export function Sky({ holiday = false, newYear = false }: { holiday?: boolean; newYear?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const resize = () => landscape(ref.current!)
@@ -199,7 +213,7 @@ export function Sky() {
     return () => window.removeEventListener('resize', resize)
   }, [])
   return (
-    <div className="sky" aria-hidden="true">
+    <div className={'sky' + (holiday ? ' winter' : '')} aria-hidden="true">
       <canvas ref={ref} />
       {[
         [7, 32],
@@ -223,6 +237,42 @@ export function Sky() {
       ))}
       <i className="meteor" />
       <i className="meteor second" />
+      {holiday && (
+        <div className="snow">
+          {FLAKES.map((f, i) => (
+            <span
+              key={i}
+              style={
+                {
+                  left: f.x + '%',
+                  width: f.size + 'px',
+                  height: f.size + 'px',
+                  animationDuration: f.dur + 's',
+                  animationDelay: f.delay + 's',
+                  '--drift': f.drift + 'px',
+                } as CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
+      {holiday && newYear && (
+        <div className="fireworks">
+          {FIREWORKS.map((fw, i) => (
+            <span
+              key={i}
+              style={
+                {
+                  left: fw.x + '%',
+                  top: fw.y + '%',
+                  '--fw-delay': fw.delay,
+                  '--fw-color': fw.color,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

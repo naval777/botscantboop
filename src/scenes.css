@@ -1,0 +1,908 @@
+:root {
+  --mono: 'Space Mono', monospace;
+  --hand: 'Caveat Variable', cursive;
+  --serif: 'Fraunces Variable', Georgia, serif;
+}
+.typeLabel {
+  font: 700 12px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+/* A stage for the winning toy */
+.outcome:is(.result, .mutual, .waiting) {
+  width: min(94vw, 610px);
+}
+.outcome:is(.result, .mutual:has(.players), .waiting) .panel {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.outcome:is(.result, .mutual) > .probe {
+  z-index: 1;
+  pointer-events: none;
+  top: 34%;
+  width: clamp(70px, 9vw, 135px);
+}
+.outcome:is(.result, .mutual) > .probe.left {
+  left: -19%;
+}
+.outcome:is(.result, .mutual) > .probe.right {
+  right: -19%;
+}
+.victory,
+.duet,
+.waiting .panel {
+  display: grid;
+  justify-items: center;
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 2px 4px #281349;
+}
+.victory:before,
+.duet:before,
+.waiting .panel:before {
+  content: '';
+  position: absolute;
+  inset: -12% -26% -16%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #28145ed1 10%, #3314519c 43%, transparent 71%);
+}
+.victory:after {
+  content: '';
+  position: absolute;
+  width: 110%;
+  pointer-events: none;
+  aspect-ratio: 1;
+  top: 35%;
+  z-index: -1;
+  translate: 0 -50%;
+  background: repeating-conic-gradient(#ffe6bf33 0 6deg, transparent 7deg 17deg);
+  mask-image: radial-gradient(closest-side, #000, transparent);
+  animation: spin 64s linear infinite;
+}
+.victory .eyebrow,
+.duet .eyebrow {
+  font: 700 15px var(--mono);
+  color: #fff5b1;
+}
+.prize {
+  position: relative;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  margin: 10px 0;
+}
+.prize svg {
+  width: min(46vw, 24svh, 240px);
+  min-width: 145px;
+  animation: prize 0.48s ease-out;
+  filter: drop-shadow(0 6px 0 #221639);
+}
+@keyframes prize {
+  from {
+    scale: 0.4;
+    rotate: -10deg;
+  }
+  65% {
+    scale: 1.12;
+    rotate: 5deg;
+  }
+}
+.victory .seal {
+  margin: -24px 0 0;
+  rotate: -5deg;
+  background: #251742;
+  color: #78ffd1;
+  text-shadow: none;
+  box-shadow:
+    0 0 0 4px #24153e,
+    0 6px 0 4px #24153e;
+  font-size: clamp(24px, 6vw, 38px);
+  border-radius: 9px;
+  padding: 10px 15px;
+  animation-delay: 0.16s;
+}
+.reflex {
+  display: grid;
+  gap: 4px;
+  font: 700 12px var(--mono);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  margin: 7px 0;
+}
+.reflex b,
+.duet h2,
+.waiting h2 {
+  font: clamp(66px, 11svh, 112px) / 0.98 var(--display);
+  color: #ffe45e;
+  text-transform: none;
+  letter-spacing: 0;
+  -webkit-text-stroke: 0.105em #24153e;
+  paint-order: stroke fill;
+  text-shadow: 0 0.065em #24153e;
+}
+.victory .tier,
+.duet .verdict {
+  font-size: 17px;
+  background: #201340;
+  color: #90ffe0;
+  border-color: #80e8eb;
+}
+.victory p {
+  font: 600 17px var(--round);
+  color: white;
+  margin: 7px 0;
+  text-shadow:
+    0 2px 4px #24153e,
+    0 0 7px #24153e;
+}
+.nextMoves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.nextMoves .primary {
+  grid-column: 1/-1;
+  font-size: 25px;
+}
+.nextMoves .secondary {
+  font-size: 19px;
+  padding: 11px 6px 14px;
+}
+.outcome .panel > .textLink:last-child {
+  text-shadow: 0 2px 5px #110f2c;
+}
+.bureauHead ~ main .panel > .textLink:last-child {
+  text-shadow: none;
+}
+.outcome.mutual:has(.players) .inside {
+  gap: 12px;
+}
+.duet {
+  gap: 12px;
+}
+.duet h2,
+.waiting h2 {
+  font-size: clamp(40px, 8vw, 76px);
+}
+.duet .players {
+  isolation: isolate;
+  position: relative;
+  width: 100%;
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  padding: 18px 0;
+  box-shadow:
+    0 6px var(--ink),
+    inset 0 0 0 3px #ffffff42;
+  background: linear-gradient(
+    104deg,
+    #125680 5%,
+    #0887a6 49.5%,
+    #faf5b8 49.8% 50.2%,
+    #bd387d 50.4%,
+    #72225b
+  );
+}
+.players:before {
+  position: absolute;
+  content: '';
+  width: 48%;
+  height: 5px;
+  top: 39%;
+  z-index: -1;
+  background: white;
+  box-shadow: 0 0 22px 8px #fff1a6;
+  animation: connect 0.6s ease-out both;
+}
+@keyframes connect {
+  from {
+    scale: 0 1;
+  }
+}
+.duet .players div {
+  font: 24px var(--display);
+  width: 42%;
+  gap: 0;
+  padding: 4px;
+  min-width: 0;
+}
+.duet .players strong {
+  font: 600 21px var(--round);
+}
+.duet .players svg {
+  width: 86%;
+  height: clamp(80px, 17vh, 150px);
+  animation: prize 0.55s ease-out both;
+}
+.duet .players span {
+  color: #ff527f;
+  position: absolute;
+  top: 39%;
+  translate: 0 -50%;
+  font: 68px/1 var(--display);
+  -webkit-text-stroke: 8px #fff;
+  paint-order: stroke fill;
+  animation: heartbeat 1.6s ease-in-out infinite;
+}
+@keyframes heartbeat {
+  45%,
+  65% {
+    scale: 1.19;
+  }
+  55%,
+  75% {
+    scale: 1;
+  }
+}
+.duet .players .winner {
+  background: #24163d59;
+  border: 2px solid #ffdc59;
+  position: relative;
+}
+.duet .players .winner:before {
+  content: '★';
+  color: #ffde5a;
+  font: 36px/1 var(--display);
+  position: absolute;
+  top: -20px;
+  right: -6px;
+  rotate: 12deg;
+  z-index: 2;
+}
+.duet .verdict {
+  color: #fff7c4;
+  margin-top: 6px;
+}
+.duet .holidayRibbon {
+  margin: 0;
+  font: 700 22px/1 var(--hand);
+}
+.mutual .cardAction {
+  align-self: center;
+  width: auto;
+  padding: 8px 14px 12px;
+  font-size: 17px;
+}
+/* Interstellar post */
+.outcome.share {
+  width: min(92vw, 580px);
+}
+.share .panel,
+.postcard {
+  position: relative;
+  background:
+    linear-gradient(#fff7db, #fff7db) padding-box,
+    repeating-linear-gradient(
+        135deg,
+        #c43e57 0 16px,
+        #fffbea 16px 24px,
+        #267098 24px 40px,
+        #fffbea 40px 48px
+      )
+      border-box;
+  border: 9px solid transparent;
+  border-radius: 7px;
+  color: #213457;
+  box-shadow:
+    0 2px 0 3px #201439,
+    0 12px 0 -3px #f3cb95,
+    0 13px 0 1px #201439,
+    0 22px 36px #25204477;
+  text-shadow: none;
+}
+.share .inside {
+  padding: 24px clamp(14px, 4vw, 30px) 16px;
+}
+.share form {
+  gap: 12px;
+}
+.mailHead {
+  min-height: 96px;
+  padding-right: 115px;
+  text-align: left;
+  position: relative;
+}
+.mailHead h2 {
+  font-size: clamp(31px, 5vw, 45px);
+  color: #b63243;
+  margin-top: 5px;
+}
+.postage {
+  position: absolute;
+  right: 1%;
+  top: 0;
+  width: 76px;
+  background: #a5e6ea;
+  border: 5px dotted #fff9e4;
+  box-shadow: 0 0 0 1px #988777;
+  rotate: 7deg;
+  display: grid;
+  text-align: center;
+  padding: 3px;
+}
+.postage b {
+  font: 700 12px var(--mono);
+  letter-spacing: 0.08em;
+  color: #194260;
+}
+.postage svg:last-child {
+  position: absolute;
+  bottom: -4px;
+  right: 46%;
+  width: 125%;
+  rotate: -15deg;
+  opacity: 0.7;
+}
+.postSketch {
+  height: 58px;
+  overflow: hidden;
+  position: relative;
+  border-radius: 3px;
+  background: linear-gradient(#86ccd9, #ffe2ac);
+}
+.postSketch i,
+.postSketch:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #779bbb;
+  clip-path: polygon(
+    0 65%,
+    18% 10%,
+    33% 72%,
+    45% 28%,
+    65% 84%,
+    82% 16%,
+    100% 72%,
+    100% 100%,
+    0 100%
+  );
+}
+.postSketch i:nth-child(2) {
+  background: #396484;
+  scale: -1 1;
+  translate: 0 14px;
+}
+.postSketch:after {
+  background: #214864;
+  scale: 1.4 1;
+  translate: 0 29px;
+}
+.postSketch i:nth-child(3) {
+  background: #fff1b6;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  left: 58%;
+  top: 12%;
+  clip-path: none;
+}
+.postSketch span {
+  font-size: 19px;
+  color: white;
+  position: absolute;
+  left: 30%;
+  top: 7%;
+}
+.share input,
+.share textarea {
+  border: 0;
+  border-bottom: 2px solid #5f7983;
+  border-radius: 0;
+  background: #fdf1cf;
+  padding: 4px 8px;
+  font: 700 26px/1.15 var(--hand);
+}
+.share :is(input, textarea)::placeholder {
+  color: #5b7183;
+}
+.share :is(input, textarea):focus {
+  border-color: #bb3546;
+  background: white;
+}
+.share :is(small, .textLink),
+.postcard b {
+  color: #213457;
+}
+.share label {
+  gap: 4px;
+  font-size: 14px;
+}
+.share .chip {
+  color: #234260;
+  border: 1px solid #698da0;
+  background: transparent;
+}
+.share .chip:is(.active, :hover) {
+  background: #234260;
+  color: white;
+}
+.share .primary {
+  background: #c63e4e;
+  color: white;
+  box-shadow:
+    inset 0 3px #ff9397,
+    inset 0 -5px #91213f,
+    0 3px #21183f;
+}
+.share [role='alert'] {
+  color: #982936;
+}
+.invitation.postcard {
+  padding: 14px 100px 14px 16px;
+  min-height: 87px;
+  text-align: left;
+  min-width: min(440px, 90vw);
+  display: block;
+}
+.postcard .postage {
+  width: 58px;
+  top: 8px;
+  right: 8px;
+}
+.postcard .postage b {
+  font-size: 9px;
+}
+.postcard .holidayRibbon {
+  font: 700 24px/1 var(--hand);
+  background: none;
+  color: #922849;
+  box-shadow: none;
+  border: 0;
+  margin: 0 0 5px;
+  padding: 0;
+}
+/* Live relay */
+.outcome.waiting {
+  width: min(92vw, 500px);
+  margin-top: 44px;
+}
+.waiting .inside {
+  align-items: center;
+  gap: 12px;
+}
+.signal {
+  position: relative;
+  width: 94%;
+  height: clamp(100px, 21vh, 175px);
+  display: grid;
+  place-items: center;
+}
+.signal .probe {
+  display: block;
+  top: 15%;
+  width: 25%;
+}
+.signal .probe.left {
+  left: 1%;
+}
+.signal .probe.right {
+  right: 1%;
+}
+.signal .bubble {
+  font-size: 16px;
+}
+.signal > div {
+  position: relative;
+  width: 21%;
+  padding: 2%;
+  aspect-ratio: 1;
+  display: grid;
+  align-items: center;
+  background: #292149;
+  border: 3px solid #74ffda;
+  border-radius: 50%;
+}
+.signal > div:before,
+.signal > div:after {
+  position: absolute;
+  content: '';
+  inset: -4px;
+  border: 2px solid #b4ffef;
+  border-radius: 50%;
+  animation: radio 2.4s infinite;
+}
+.signal > div:after {
+  animation-delay: -1.2s;
+}
+@keyframes radio {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 2.5;
+  }
+}
+.signal:before {
+  position: absolute;
+  content: '';
+  width: 65%;
+  left: 17%;
+  top: 48%;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #7bffef 0 10px, transparent 10px 20px);
+  animation: ping 1s linear infinite;
+}
+@keyframes ping {
+  to {
+    background-position: 40px;
+  }
+}
+.waiting h2 {
+  font-size: clamp(40px, 6vw, 60px);
+}
+.waiting .panel p,
+.waiting .panel small {
+  color: white;
+  font-weight: 700;
+  text-shadow:
+    0 2px 3px #21183f,
+    0 0 8px #21183f;
+}
+.waiting .panel small {
+  font-size: 15px;
+}
+.waiting .holidayRibbon {
+  font: 700 23px/1 var(--hand);
+  border-radius: 12px;
+}
+.waiting .textLink {
+  color: white;
+  text-shadow: 0 1px 5px #21183f;
+}
+/* Mission control and the probe lab */
+.outcome.group {
+  width: min(94vw, 940px);
+}
+.outcome.groupCreate {
+  width: min(92vw, 520px);
+}
+:is(.group, .groupCreate) .panel,
+dialog:has(.labBanner),
+.guide .panel {
+  background-color: #091e2c;
+  background-image:
+    linear-gradient(#46f8ba09 1px, transparent 1px),
+    linear-gradient(90deg, #46f8ba09 1px, transparent 1px);
+  background-size: 18px 18px;
+  border: 3px solid #0a1626;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 2px #61d4c3,
+    0 0 0 4px #203d51,
+    0 7px 0 4px #0b1125,
+    0 24px 42px #060b2799;
+  color: #e1fff7;
+}
+.group .inside {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 18px 30px;
+  align-items: start;
+}
+.readout,
+.transmit {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  grid-template-columns: 100%;
+}
+.group .panel > .textLink {
+  grid-column: 1/-1;
+}
+:is(.group, .groupCreate, .guide) :is(.eyebrow, .typeLabel, .rank, .timePill, .botWallTitle),
+.labBanner {
+  color: #7cffe3;
+  font: 700 13px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.station,
+.labBanner {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  column-gap: 18px;
+  align-items: center;
+  text-align: left;
+}
+.station h2 {
+  font-size: 32px;
+  align-self: start;
+  color: #fff7d5;
+}
+.station .eyebrow,
+.station .typeLabel {
+  align-self: end;
+}
+.scope {
+  grid-row: span 2;
+  position: relative;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  border: 2px solid #59e7ce;
+  background: repeating-radial-gradient(#0d3543 0 13%, #22716e 14% 16%);
+  overflow: hidden;
+}
+.scope i {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(transparent 65%, #87ffbcbb 99%, white);
+  animation: spin 3s linear infinite;
+}
+.scope b {
+  position: absolute;
+  background: #c5ff82;
+  width: 6%;
+  aspect-ratio: 1;
+  top: 30%;
+  left: 68%;
+  border-radius: 50%;
+  box-shadow: 0 0 6px 2px #9fff99;
+}
+.scope b:nth-of-type(2) {
+  left: 23%;
+  top: 67%;
+}
+.scope b:nth-of-type(3) {
+  left: 35%;
+  top: 21%;
+}
+.scope b:nth-of-type(4) {
+  left: 54%;
+  top: 73%;
+}
+.slots {
+  display: flex;
+  gap: 4px;
+}
+.slots i {
+  flex: 1;
+  height: 14px;
+  background: #214653;
+  border-radius: 2px;
+}
+.slots .boop,
+.slots .bot {
+  background: #63ffc1;
+  box-shadow: 0 0 8px #4affad99;
+  animation: lamp 0.65s;
+}
+.slots .bot {
+  background: #fe93c8;
+}
+@keyframes lamp {
+  from {
+    scale: 1 2;
+    background: white;
+  }
+}
+.leaderboard {
+  max-height: 45vh;
+  overflow: auto;
+  gap: 6px;
+}
+.leaderboard li {
+  background: #133140;
+  border: 1px solid #265862;
+  border-radius: 5px;
+  animation: lamp 0.45s;
+}
+.leaderboard li.leader {
+  background: #2b382e;
+  box-shadow: none;
+}
+.group .timePill {
+  font-size: 17px;
+  background: none;
+}
+:is(.group, .groupCreate) .holidayRibbon {
+  border: 0;
+  border-left: 3px solid #ffe38a;
+  background: #153542;
+  border-radius: 0;
+  width: 100%;
+  text-align: left;
+}
+:is(.group, .groupCreate) :is(.secondary, input, .chip, .shareRow a, .botWall),
+dialog:has(.labBanner) .secondary {
+  background: #102f40;
+  color: #dbfffc;
+  border-color: #48858f;
+  border-radius: 6px;
+  box-shadow: none;
+}
+:is(.group, .groupCreate) :is(.secondary, .chip, .shareRow a):hover,
+.groupCreate .chip.active {
+  color: #102f40;
+  background: #76ffdf;
+}
+:is(.group, .groupCreate) input:focus {
+  border-color: #ffe585;
+}
+:is(.group, .groupCreate) .panel small {
+  color: #c5e2e4;
+}
+.labBanner {
+  align-self: center;
+  grid-template-columns: 96px 1fr;
+}
+.specimen svg {
+  position: absolute;
+  inset: 16%;
+  width: 68%;
+}
+.specimen b {
+  display: none;
+}
+dialog:has(.labBanner) h2,
+.guide h2 {
+  color: #90ffdc;
+}
+.guide .panel {
+  text-align: left;
+  box-shadow: inset 0 0 0 1px #427b8b;
+  border: 0;
+}
+.guide .guideCard,
+.guide .previewNote,
+dialog:has(.labBanner) .previewNote {
+  background: #122e40;
+}
+.guide .guideCard {
+  border-color: #376270;
+}
+.guide header.guideHero {
+  text-align: center;
+}
+.guide .guideHero .scope {
+  width: 128px;
+}
+.guide .guideHero h2 {
+  font-size: clamp(34px, 5vw, 50px);
+}
+.guide:before {
+  position: fixed;
+  content: '';
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse, #103942df, #0a182dfa);
+}
+@media (max-width: 760px) {
+  .group .inside {
+    grid-template-columns: 100%;
+    padding: 24px 16px;
+  }
+  .station {
+    grid-template-columns: 65px 1fr;
+    gap: 4px 10px;
+  }
+  .station h2 {
+    font-size: 26px;
+  }
+  .leaderboard li {
+    padding: 8px 4px;
+    gap: 4px;
+  }
+  .group .timePill {
+    font-size: 15px;
+    padding: 0 5px;
+  }
+  .nextMoves .secondary {
+    font-size: 17px;
+  }
+  .nextMoves .primary {
+    font-size: 21px;
+  }
+  .nextMoves {
+    gap: 10px;
+  }
+  .duet .players strong {
+    font-size: 17px;
+  }
+  .duet .players span {
+    font-size: 46px;
+  }
+  .prize svg {
+    width: 41vw;
+  }
+  .share .postage {
+    width: 61px;
+  }
+  .mailHead {
+    padding-right: 78px;
+    min-height: 80px;
+  }
+  .postSketch {
+    height: 36px;
+  }
+  .share .typeLabel {
+    font-size: 10px;
+  }
+  .postcard .holidayRibbon {
+    font-size: 20px;
+  }
+  .signal .bubble {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .mailHead h2 {
+    font-size: 25px;
+  }
+  .mailHead .typeLabel {
+    font-size: 9px;
+  }
+  .signal .probe .bubble {
+    font-size: 12px;
+  }
+}
+.share .panel > .textLink:last-child {
+  text-shadow: none;
+}
+.postcard + .prompt {
+  margin-top: 25px;
+}
+.duet .players span {
+  z-index: 1;
+}
+@media (min-width: 761px) and (max-height: 850px) {
+  #root:has(.outcome) > :is(header, footer) {
+    padding-block: 14px;
+  }
+  .outcome.waiting {
+    margin-top: 36px;
+  }
+  .waiting .signal {
+    height: 112px;
+    width: 80%;
+  }
+  .waiting .signal .probe {
+    top: 4%;
+  }
+  .waiting .inside {
+    gap: 9px;
+  }
+  .waiting .secondary {
+    padding: 8px 12px 12px;
+    font-size: 19px;
+  }
+  .prize svg {
+    width: min(22vh, 180px);
+  }
+  .outcome.share .inside {
+    padding-block: 18px 10px;
+  }
+  .share form {
+    gap: 9px;
+  }
+}
+.labBanner .scope {
+  grid-row: auto;
+}
+.outcome.share .panel button:focus-visible {
+  outline-color: #ab304a;
+}
+@media (max-width: 560px) {
+  footer:has(.resumeBtn) {
+    height: auto;
+    padding-block: 12px;
+  }
+  .footerLinks .resumeBtn {
+    max-width: 95vw;
+    overflow-wrap: anywhere;
+  }
+  .waiting .signal {
+    height: 118px;
+  }
+  .waiting .inside {
+    gap: 10px;
+  }
+  .waiting .secondary {
+    font-size: 18px;
+    padding: 9px 9px 13px;
+  }
+}

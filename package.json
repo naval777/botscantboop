@@ -6,12 +6,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:unit": "node --test tests/worker.unit.mts"
   },
   "dependencies": {
+    "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/space-mono": "^5.3.1",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "hono": "^5.0.3",

@@ -1,0 +1,11 @@
+# Local development environment overrides (copy to .dev.vars)
+# Enable real WebAuthn passkeys on localhost instead of demo mode:
+# PASSKEYS=true
+
+# Optional Cloudflare Turnstile keys (enforced automatically on non-local hosts):
+# TURNSTILE_SITE_KEY=1x00000000000000000000AA
+# TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+
+# Optional domain overrides if self-hosting on custom domains:
+# ACTION_DOMAIN=botscantboop.com
+# TROPHY_DOMAIN=ismadeofmeat.com
