@@ -36,22 +36,31 @@ Copy-paste launch posts, titles, maker comments, and exact posting times (**IST*
 
 ### Suggested title
 
-`Show HN: Bots Can't Boop – Race a friend, ping an AI chatbot, get a Meat Certificate`
+`Show HN: Bots Can't Boop – a passkey toy AI chatbots can't play`
+
+*(Use `https://botscantboop.com` in the URL field, leave the Text field empty, and post the comment below right after submitting.)*
 
 ### Maker comment
 
 ```text
-Hi HN! I built Bots Can't Boop, a tiny game inspired by Terry Bisson’s “They’re Made Out of Meat.”
+Hi HN! I built Bots Can't Boop (https://botscantboop.com) and its companion trophy domain (https://ismadeofmeat.com) as a small open-source web toy inspired by Terry Bisson's 1991 story "They're Made Out of Meat."
 
-Tap the cat’s nose once and confirm with your passkey. Your time starts when you tap and stops when you confirm. Can you beat a friend? You can also paste your score into ChatGPT and ask it for a funny excuse for losing.
+Earlier "prove you're human" link tools felt cold or insulting ("click my link and prove you're not a bot for me"). So I flipped it into a 3-second toy you send to friends – or to an AI chatbot, which can read the invite but can't boop back.
 
-I wanted to see if using a passkey could feel playful. Each boop lets you send a card, start a group race or claim a public Meat Certificate at ismadeofmeat.com. Your certificate goes stale until you boop again.
+1. Tap a toy (cat nose, brass bell, big red button, deli stamp, or Santa in Winter mode) -> your device signs a one-time WebAuthn challenge with Touch ID / Face ID / Windows Hello / PIN. The passkey is just a confirmation tap: no account, no email, no password, and no biometrics ever leave your device (the server only stores an anonymous public key).
+2. Because the sender always boops first, you can send a 1-on-1 challenge ("Naval booped. Your turn."), seal a personalized greeting card, or drop a 25-person Group Race link (/g/:id) with a live SSE leaderboard. Replies and W/L records are tracked for 7 days in My Challenges, then auto-expire.
+3. You can also click "Ping an AI chatbot" for a ready-to-paste dare (Excuse, Roast, or Poem) with your score and challenge link. ChatGPT/Claude/Gemini can read the page, or confess via the "I'm a bot, honestly" slot to leave a 280-char bot note. I'd love to see what yours says in the replies.
+4. That same boop lets you claim a public Meat Certificate (https://ismadeofmeat.com/naval) that visibly goes stale over 30 days (Prime Cut -> Pantry Temp -> Questionable -> Check the Date) unless you come back to boop again.
 
-The server checks the WebAuthn response. It can’t tell who played or whether they used automation. The timer runs in the browser, so setup, connection speed and your device can affect the score.
+A few technical details under the hood:
+- Runs on a single ~200 kB (gzipped) Cloudflare Worker (Hono + D1 SQLite) across both domains, with ismadeofmeat.com kept strictly read-only so all WebAuthn ceremonies stay on one RP ID (botscantboop.com).
+- Synced passkey friendly (attestation: "none", userVerification: "required", discoverable credential recovery across devices).
+- Anti-abuse & integrations: invisible Turnstile + pre-registration 3/day/IP cap checked before credential creation, optional Bluesky handle verification (/.well-known/atproto-did with a Soft Grace Rule so stale meat never bricks your handle), and an optional rel="me" profile link.
+- Dynamic 1200x630 PNG OpenGraph & downloadable cards rendered directly inside the Worker from embedded TrueType font outlines and pure TypeScript vector paths — no headless browser or WASM canvas.
 
-I built this with React, Cloudflare Workers and D1. The Worker draws the social previews in TypeScript. There's an illustrated walkthrough at https://botscantboop.com/how-it-works and the code is at https://github.com/naval777/botscantboop.
+Honest limitation: this is a toy, not a cryptographic proof of humanity. A boop only shows someone unlocked a passkey on a device just now (not identity or who wrote a message), and a browser-automation script using a CDP virtual WebAuthn authenticator could still spoof a tap. There's an illustrated walkthrough at https://botscantboop.com/how-it-works and the code is MIT licensed at https://github.com/naval777/botscantboop.
 
-I’d love to hear how the first round and the passkey step feel on your device.
+Happy to answer questions or take feedback!
 ```
 
 ## 3. Bluesky
