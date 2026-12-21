@@ -2,6 +2,7 @@ import { editions, mascot, selectEdition, serial } from '../src/editions.ts'
 import { Buffer } from 'node:buffer'
 import { deflateSync, inflateSync } from 'node:zlib'
 import {
+  boopTime,
   freshness,
   grades,
   type Certificate,
@@ -2528,7 +2529,7 @@ function drawHeartSeparator(pixels: Uint8Array, cx: number, cy: number): void {
 
 function formatSeconds(ms: number): string {
   const safe = Number.isFinite(ms) && ms >= 0 ? ms : 0
-  return (safe / 1000).toFixed(2) + 's'
+  return boopTime(safe)
 }
 
 function validStyle(style: unknown): Style {
@@ -2825,7 +2826,7 @@ export function renderDuelOgPng(duel: Duel, _now = Date.now()): Uint8Array {
   const senderStyle = validStyle(duel.sender?.style)
   const replyStyle = duel.reply ? validStyle(duel.reply.style) : null
   const senderReflex = formatSeconds(duel.sender?.ms ?? 0)
-  const cleanGreeting = duel.greeting ? sanitizeForFont(duel.greeting, '').slice(0, 74) : ''
+  const cleanGreeting = !duel.card && duel.greeting ? sanitizeForFont(duel.greeting, '').slice(0, 74) : ''
   const isFestive =
     cleanGreeting.length > 0 || senderStyle === 'santa' || replyStyle === 'santa'
 
@@ -2866,9 +2867,10 @@ export function renderDuelOgPng(duel: Duel, _now = Date.now()): Uint8Array {
     }
 
     // Left & Right player cards
+    const replyLabel = sanitizeForFont(duel.replyName ?? '', 'Friend').slice(0, 28)
     const cards: readonly [number, Style, string, string][] = [
       [196, senderStyle, senderName, senderReflex],
-      [674, finalReplyStyle, 'Friend', replyReflex],
+      [674, finalReplyStyle, replyLabel, replyReflex],
     ]
     const cardW = 330
     const cardH = hasGreeting ? 258 : 276
@@ -3032,6 +3034,16 @@ export function renderDuelOgPng(duel: Duel, _now = Date.now()): Uint8Array {
   box(pixels, 862,87,222,221,hex('#a5e6ea'))
   drawToy(pixels,senderStyle,973,184,194,155)
   drawText(pixels,'1 BOOP',973,289,26,blue,{align:'center',letterSpacing:3})
+  if (duel.card) {
+    const from = 'From ' + senderName
+    drawText(pixels,'A card for you!',90,243,96,red)
+    drawText(pixels,from,95,311,fitFontSize(from,710,51,20),blue)
+    drawDashedHLine(pixels,95,1095,360,3,14,9,blue)
+    drawHeartSeparator(pixels, 600, 360)
+    drawText(pixels,'Open your card & boop back',600,471,58,blue,{align:'center'})
+    drawText(pixels,'BOTSCANTBOOP.COM',600,540,27,red,{align:'center',letterSpacing:2})
+    return encodeRgbPng(pixels)
+  }
   const headline = senderName + ' booped!'
   drawText(pixels,headline,90,218,fitFontSize(headline,715,82,22),red)
   drawText(pixels,'Your turn.',90,300,82,red)
@@ -3039,7 +3051,7 @@ export function renderDuelOgPng(duel: Duel, _now = Date.now()): Uint8Array {
   const message = cleanGreeting || 'Can you beat my time?'
   const lines = wrapTextLines(message,38,990,2)
   lines.forEach((line,i)=>drawText(pixels,line,95,lines.length===1?432:408+i*48,38,blue))
-  drawText(pixels,'APPENDAGE REFLEX    '+senderReflex,95,540,27,blue,{letterSpacing:1})
+  drawText(pixels,'BOOP TIME    '+senderReflex,95,540,27,blue,{letterSpacing:1})
   drawText(pixels,'BOTSCANTBOOP.COM',1095,540,27,red,{align:'right',letterSpacing:1})
   return encodeRgbPng(pixels)
 }
@@ -3074,7 +3086,7 @@ export function renderGroupOgPng(group: GroupRollCall, _now = Date.now()): Uint8
 
   const style = validStyle(group.style)
   const hostName = sanitizeForFont(group.hostName, 'Friends').slice(0, 22)
-  const rawTitle = sanitizeForFont(group.title, `${hostName}'s Roll-Call`).slice(0, 48)
+  const rawTitle = sanitizeForFont(group.title, `${hostName}'s Race`).slice(0, 48)
   const cleanGreeting = group.greeting ? sanitizeForFont(group.greeting, '').slice(0, 74) : ''
   const hasGreeting = cleanGreeting.length > 0
 
@@ -3089,7 +3101,7 @@ export function renderGroupOgPng(group: GroupRollCall, _now = Date.now()): Uint8
     box(pixels,104+i*40,586,32,10,signal ? signal.kind==='boop'?mint:hex('#fe93c8') :hex('#285268'),2)
   }
   // Top eyebrow: "GROUP CHAT ROLL-CALL · BOTS CAN'T BOOP"
-  const eyebrowText = "MISSION CONTROL  \u00b7  BOTS CAN'T BOOP"
+  const eyebrowText = "GROUP RACE  \u00b7  BOTS CAN'T BOOP"
   const eyebrowSize = 19
   const eyebrowW = drawText(pixels, eyebrowText, 600, 76, eyebrowSize, lavender, {
     align: 'center',
@@ -3162,7 +3174,7 @@ export function renderGroupOgPng(group: GroupRollCall, _now = Date.now()): Uint8
   drawToy(pixels, style, leftMidX, toyCy, botCount > 0 ? 156 : 176, botCount > 0 ? 128 : 144)
 
   // Human headcount pill (#61ffae mint)
-  const humanLabel = `${humanCount} ${humanCount === 1 ? 'REAL HUMAN' : 'REAL HUMANS'}`
+  const humanLabel = `${humanCount} ${humanCount === 1 ? 'PLAYER' : 'PLAYERS'}`
   const badgeW = leftW - 44
   const humanH = 48
   const humanY = botCount > 0 ? bodyTop + 170 : bodyBot - 76
@@ -3181,7 +3193,7 @@ export function renderGroupOgPng(group: GroupRollCall, _now = Date.now()): Uint8
 
   // Optional Bot Confessed pill (#64ffe3 cyan)
   if (botCount > 0) {
-    const botLabel = `${botCount} ${botCount === 1 ? 'BOT CONFESSED' : 'BOTS CONFESSED'}`
+    const botLabel = `${botCount} ${botCount === 1 ? 'BOT NOTE' : 'BOT NOTES'}`
     const botH = 42
     const botY = bodyTop + 232
     e.clear()
@@ -3200,7 +3212,7 @@ export function renderGroupOgPng(group: GroupRollCall, _now = Date.now()): Uint8
   // --- Right Column: Top-3 Fastest Reflex Podium ---
   drawSubCard(rightX, bodyTop, rightW, bodyH)
 
-  const podiumHeader = 'FASTEST REFLEX PODIUM'
+  const podiumHeader = 'FASTEST TIMES'
   const phW = drawText(pixels, podiumHeader, rightMidX, bodyTop + 37, 20, gold, {
     align: 'center',
     letterSpacing: 1.5,
@@ -3344,7 +3356,7 @@ export function renderGroupOgPng(group: GroupRollCall, _now = Date.now()): Uint8
   // Bottom gold CTA button footer
   drawGoldCtaButton(
     pixels,
-    "TAP TO PROVE YOU'RE HUMAN  \u00b7  BOTSCANTBOOP.COM",
+    "RACE US OR LEAVE A BOT NOTE  \u00b7  BOTSCANTBOOP.COM",
     600,
     514,
     788,

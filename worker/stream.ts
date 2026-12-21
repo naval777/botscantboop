@@ -1,14 +1,22 @@
 import type { Boop, Duel, GroupEntry, GroupRollCall, Style } from '../src/shared.ts'
 import { reject, type Ctx } from './types.ts'
 
-type DuelRow = {
+export type DuelRow = {
+  card: string | null
   id: string
   name: string
+  target?: string | null
   greeting: string | null
   sender: string
   reply: string | null
+  reply_name?: string | null
   note: string | null
+  created_at?: number
+  expires?: number
 }
+
+export const DUEL_COLUMNS =
+  'id, name, target, greeting, card, sender, reply, reply_name, note, created_at, expires'
 
 type GroupRow = {
   id: string
@@ -29,7 +37,7 @@ type GroupEntryRow = {
   note: string | null
 }
 
-type DuelListener = (duel: Duel) => void
+type DuelListener = (duel: Duel | null) => void
 type GroupListener = (group: GroupRollCall) => void
 
 const ID_RE = /^[a-z0-9]{6,32}$/i
@@ -82,6 +90,19 @@ export function publishDuelUpdate(duel: Duel): void {
   }
 }
 
+export function publishDuelExpired(id: string): void {
+  const listeners = listenersByDuel.get(id)
+  if (!listeners || listeners.size === 0) return
+
+  for (const listener of [...listeners]) {
+    try {
+      listener(null)
+    } catch {
+      // Never allow a single broken/closed stream listener to disrupt other subscribers.
+    }
+  }
+}
+
 function subscribeGroup(id: string, listener: GroupListener): () => void {
   let listeners = listenersByGroup.get(id)
   if (!listeners) {
@@ -113,34 +134,146 @@ export function publishGroupUpdate(group: GroupRollCall): void {
   }
 }
 
+export function readDuel(row: DuelRow): Duel {
+  return {
+    id: row.id,
+    name: row.name,
+    ...(row.target ? { target: row.target } : {}),
+    ...(row.card ? { card: JSON.parse(row.card) } : {}),
+    ...(row.greeting ? { greeting: row.greeting } : {}),
+    sender: JSON.parse(row.sender) as Boop,
+    ...(row.reply ? { reply: JSON.parse(row.reply) as Boop } : {}),
+    ...(row.reply_name ? { replyName: row.reply_name } : {}),
+    ...(row.note ? { note: row.note } : {}),
+    ...(row.created_at ? { createdAt: row.created_at } : {}),
+    ...(row.expires ? { expires: row.expires } : {}),
+  }
+}
+
 export async function loadDuel(
   db: D1Database,
   id: string,
   now = Date.now(),
+  viewerOwner?: string,
 ): Promise<Duel | null> {
   if (!ID_RE.test(id)) return null
 
   const row = await db
-    .prepare('SELECT id, name, greeting, sender, reply, note FROM duels WHERE id = ? AND expires > ?')
+    .prepare(`SELECT ${DUEL_COLUMNS}, owner FROM duels WHERE id = ? AND expires > ?`)
     .bind(id, now)
-    .first<DuelRow>()
+    .first<DuelRow & { owner?: string }>()
 
   if (!row) return null
 
   try {
-    const sender = JSON.parse(row.sender) as Boop
-    const reply = row.reply ? (JSON.parse(row.reply) as Boop) : undefined
-    return {
-      id: row.id,
-      name: row.name,
-      ...(row.greeting ? { greeting: row.greeting } : {}),
-      sender,
-      ...(reply ? { reply } : {}),
-      ...(row.note ? { note: row.note } : {}),
+    const duel = readDuel(row)
+    if (viewerOwner && row.owner === viewerOwner) {
+      duel.mine = true
     }
+    return duel
   } catch {
     return null
   }
+}
+
+export async function loadOwnerGroups(
+  db: D1Database,
+  owner: string,
+  now = Date.now(),
+): Promise<GroupRollCall[]> {
+  const res = await db
+    .prepare(
+      `SELECT g.id FROM groups g
+       WHERE g.expires > ?
+         AND (g.owner = ? OR EXISTS (SELECT 1 FROM group_entries ge WHERE ge.group_id = g.id AND ge.owner = ?))
+       ORDER BY g.created_at DESC
+       LIMIT 20`,
+    )
+    .bind(now, owner, owner)
+    .all<{ id: string }>()
+
+  const groups: GroupRollCall[] = []
+  for (const row of res.results || []) {
+    const g = await loadGroup(db, row.id, now)
+    if (g) groups.push(g)
+  }
+  return groups
+}
+
+export async function loadGroupsByIds(
+  db: D1Database,
+  ids: string[],
+  now = Date.now(),
+): Promise<GroupRollCall[]> {
+  const valid = [...new Set(ids.filter((id) => ID_RE.test(id)))].slice(0, 20)
+  const groups: GroupRollCall[] = []
+  for (const id of valid) {
+    const g = await loadGroup(db, id, now)
+    if (g) groups.push(g)
+  }
+  return groups
+}
+
+export async function loadOwnerDuels(
+  db: D1Database,
+  owner: string,
+  now = Date.now(),
+): Promise<{ sent: Duel[]; received: Duel[] }> {
+  const [sentRes, receivedRes] = await db.batch<DuelRow>([
+    db
+      .prepare(
+        `SELECT ${DUEL_COLUMNS} FROM duels WHERE owner = ? AND expires > ? ORDER BY created_at DESC LIMIT 30`,
+      )
+      .bind(owner, now),
+    db
+      .prepare(
+        `SELECT ${DUEL_COLUMNS} FROM duels WHERE reply_owner = ? AND expires > ? ORDER BY created_at DESC LIMIT 30`,
+      )
+      .bind(owner, now),
+  ])
+
+  const parseRows = (rows: DuelRow[] | undefined) => {
+    const out: Duel[] = []
+    for (const row of rows || []) {
+      try {
+        out.push(readDuel(row))
+      } catch {
+        // Ignore malformed legacy rows.
+      }
+    }
+    return out
+  }
+
+  return {
+    sent: parseRows(sentRes.results),
+    received: parseRows(receivedRes.results),
+  }
+}
+
+export async function loadDuelsByIds(
+  db: D1Database,
+  ids: string[],
+  now = Date.now(),
+): Promise<Duel[]> {
+  const valid = [...new Set(ids.filter((id) => ID_RE.test(id)))].slice(0, 25)
+  if (valid.length === 0) return []
+  const placeholders = valid.map(() => '?').join(', ')
+  const res = await db
+    .prepare(
+      `SELECT ${DUEL_COLUMNS} FROM duels WHERE id IN (${placeholders}) AND expires > ? ORDER BY created_at DESC`,
+    )
+    .bind(...valid, now)
+    .all<DuelRow>()
+
+  const out: Duel[] = []
+  for (const row of res.results || []) {
+    try {
+      out.push(readDuel(row))
+    } catch {
+      // Ignore malformed rows.
+    }
+  }
+  return out
 }
 
 export async function loadGroup(
@@ -267,8 +400,13 @@ export async function streamDuel(c: Ctx, id: string): Promise<Response> {
         return
       }
 
-      const pushDuel = (duel: Duel) => {
+      const pushDuel = (duel: Duel | null) => {
         if (closed) return
+        if (!duel) {
+          send('event: expired\ndata: {}\n\n')
+          cleanup(true)
+          return
+        }
         if (!send(`data: ${JSON.stringify(duel)}\n\n`)) return
         if (isFinished(duel)) {
           cleanup(true)

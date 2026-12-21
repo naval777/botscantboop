@@ -11,7 +11,7 @@ const BASE_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS idx_sessions_owner ON sessions (owner)',
   "CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, time INTEGER NOT NULL, style TEXT NOT NULL DEFAULT 'cat', did TEXT, profile_url TEXT, total_boops INTEGER NOT NULL DEFAULT 1, best_reflex_ms INTEGER, created_at INTEGER NOT NULL DEFAULT 0)",
   'CREATE INDEX IF NOT EXISTS idx_handles_owner ON handles (owner)',
-  "CREATE TABLE IF NOT EXISTS duels (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL DEFAULT 'Someone', greeting TEXT, sender TEXT NOT NULL, reply TEXT, note TEXT, expires INTEGER NOT NULL, created_at INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS duels (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL DEFAULT 'Someone', target TEXT, greeting TEXT, card TEXT, sender TEXT NOT NULL, reply TEXT, reply_name TEXT, reply_owner TEXT, note TEXT, expires INTEGER NOT NULL, created_at INTEGER NOT NULL DEFAULT 0)",
   'CREATE INDEX IF NOT EXISTS idx_duels_expires ON duels (expires)',
   'CREATE INDEX IF NOT EXISTS idx_duels_owner ON duels (owner)',
   "CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, host_name TEXT NOT NULL DEFAULT 'Someone', greeting TEXT, style TEXT NOT NULL DEFAULT 'santa', expires INTEGER NOT NULL, created_at INTEGER NOT NULL DEFAULT 0)",
@@ -70,16 +70,29 @@ export async function initializeDb(db: D1Database): Promise<void> {
     )
   }
 
+  if (!has(duelCols, 'card')) {
+    upgrades.push(db.prepare('ALTER TABLE duels ADD COLUMN card TEXT'))
+  }
   if (!has(duelCols, 'greeting')) {
     upgrades.push(db.prepare('ALTER TABLE duels ADD COLUMN greeting TEXT'))
   }
   if (!has(duelCols, 'created_at')) {
     upgrades.push(db.prepare('ALTER TABLE duels ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0'))
   }
+  if (!has(duelCols, 'target')) {
+    upgrades.push(db.prepare('ALTER TABLE duels ADD COLUMN target TEXT'))
+  }
+  if (!has(duelCols, 'reply_name')) {
+    upgrades.push(db.prepare('ALTER TABLE duels ADD COLUMN reply_name TEXT'))
+  }
+  if (!has(duelCols, 'reply_owner')) {
+    upgrades.push(db.prepare('ALTER TABLE duels ADD COLUMN reply_owner TEXT'))
+  }
 
   if (upgrades.length > 0) {
     await db.batch(upgrades)
   }
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_duels_reply_owner ON duels (reply_owner)').run()
 }
 
 const bucketForWindow = (key: string, windowMs: number, now: number) => {
@@ -132,7 +145,7 @@ export async function consumeHourlyLimit(
     key,
     max,
     HOUR_MS,
-    'Too many attempts right now. Give the scanner a minute and try again.',
+    'Too many attempts right now. Try again later.',
     now,
   )
 }

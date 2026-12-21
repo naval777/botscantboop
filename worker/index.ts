@@ -2,6 +2,11 @@ import { selectEdition } from '../src/editions.ts'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import {
+  boopTime,
+  cardText,
+  cardMessage,
+  stationery,
+  type Design,
   freshness,
   grades,
   handleError,
@@ -16,8 +21,16 @@ import {
 import { cleanupExpired, consumeLimit, initializeDb } from './db.ts'
 import { renderCertificateOgPng, renderDuelOgPng, renderGroupOgPng } from './og.ts'
 import {
+  DUEL_COLUMNS,
   loadDuel,
+  loadDuelsByIds,
+  loadGroupsByIds,
+  loadOwnerDuels,
+  loadOwnerGroups,
+  readDuel,
+  type DuelRow,
   loadGroup,
+  publishDuelExpired,
   publishDuelUpdate,
   publishGroupUpdate,
   streamDuel,
@@ -155,7 +168,7 @@ app.use('*', async (c, next) => {
 app.onError((error, c) => {
   if (error instanceof HTTPException) return c.json({ error: error.message }, error.status)
   console.error(error)
-  return c.json({ error: 'The probes lost the signal. Please try again.' }, 500)
+  return c.json({ error: 'Something went wrong. Please try again.' }, 500)
 })
 
 app.get('/api/health', async (c) => {
@@ -181,14 +194,24 @@ app.post('/api/options', async (c) => {
 async function requireSession(c: Ctx): Promise<{ token: string; owner: string; boop: Boop }> {
   const auth = c.req.header('Authorization') || ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : ''
-  if (!token) reject('Your scan expired. Boop again to continue.', 401)
+  if (!token) reject('Your session ended. Boop again to continue.', 401)
   const row = await c.env.DB.prepare(
     'SELECT owner, boop FROM sessions WHERE token = ? AND expires > ?',
   )
     .bind(token, Date.now())
     .first<{ owner: string; boop: string }>()
-  if (!row) reject('Your scan expired. Boop again to continue.', 401)
+  if (!row) reject('Your session ended. Boop again to continue.', 401)
   return { token, owner: row.owner, boop: JSON.parse(row.boop) as Boop }
+}
+
+async function optionalSessionOwner(c: Ctx): Promise<string | undefined> {
+  const auth = c.req.header('Authorization') || ''
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : ''
+  if (!token) return undefined
+  const row = await c.env.DB.prepare('SELECT owner FROM sessions WHERE token = ? AND expires > ?')
+    .bind(token, Date.now())
+    .first<{ owner: string }>()
+  return row?.owner
 }
 
 app.get('/api/session', async (c) => {
@@ -205,31 +228,12 @@ app.get('/api/session', async (c) => {
     .bind(owner)
     .first<Certificate>()
 
-  const duelRow = await c.env.DB.prepare(
-    'SELECT id, name, greeting, sender, reply, note FROM duels WHERE owner = ? AND expires > ? ORDER BY created_at DESC LIMIT 1',
-  )
-    .bind(owner, Date.now())
-    .first<{
-      id: string
-      name: string
-      greeting: string | null
-      sender: string
-      reply: string | null
-      note: string | null
-    }>()
-
-  const duel: Duel | null = duelRow
-    ? {
-        id: duelRow.id,
-        name: duelRow.name,
-        ...(duelRow.greeting ? { greeting: duelRow.greeting } : {}),
-        sender: JSON.parse(duelRow.sender) as Boop,
-        ...(duelRow.reply ? { reply: JSON.parse(duelRow.reply) as Boop } : {}),
-        ...(duelRow.note ? { note: duelRow.note } : {}),
-      }
-    : null
-
-  return c.json({ token, boop, cert: cert ?? null, duel })
+  const [duelHistory, groups] = await Promise.all([
+    loadOwnerDuels(c.env.DB, owner),
+    loadOwnerGroups(c.env.DB, owner),
+  ])
+  const duel = duelHistory.sent[0] ?? null
+  return c.json({ token, boop, cert: cert ?? null, duel, history: { ...duelHistory, groups } })
 })
 
 app.post('/api/boop', async (c) => {
@@ -259,7 +263,7 @@ app.post('/api/boop', async (c) => {
   const hasDuel = body.duel !== undefined && body.duel !== null && body.duel !== ''
   const hasGroup = body.group !== undefined && body.group !== null && body.group !== ''
   if (hasDuel && hasGroup) {
-    reject('Choose either a duel or a group roll-call, not both.', 400)
+    reject('Choose one challenge or group race.', 400)
   }
 
   let duelId: string | undefined
@@ -273,7 +277,7 @@ app.post('/api/boop', async (c) => {
   let groupId: string | undefined
   if (hasGroup) {
     if (typeof body.group !== 'string' || !/^[a-z0-9]{6,32}$/i.test(body.group)) {
-      reject('This holiday roll-call drifted out of orbit. Links last seven days.', 404)
+      reject('This race link is missing or expired. Links last 7 days.', 404)
     }
     groupId = body.group
   }
@@ -314,10 +318,10 @@ app.post('/api/boop', async (c) => {
       .bind(owner, groupId)
       .first<{ expires: number; total: number; joined: number }>()
     if (!check || check.expires <= time) {
-      reject('This holiday roll-call drifted out of orbit. Links last seven days.', 404)
+      reject('This race link is missing or expired. Links last 7 days.', 404)
     }
     if (!check.joined && check.total >= 25) {
-      reject('This group roll-call is full (25/25). Start a fresh one!', 409)
+      reject('This race is full. All 25 spots are taken.', 409)
     }
   }
 
@@ -326,23 +330,28 @@ app.post('/api/boop', async (c) => {
     .first<number>('total')
   const boop: Boop = { style, ms, time, number: (count ?? 1) + (demo ? DEMO_OFFSET : 0) }
 
+  let duelData: Duel | null = null
   if (duelId) {
+    const cleanedReplyName = sanitizeShortText(body.name, 28)
+    let replyName: string | null = cleanedReplyName || null
+    if (!replyName && body.name === undefined) {
+      replyName =
+        (await db
+          .prepare('SELECT handle FROM handles WHERE owner = ?')
+          .bind(owner)
+          .first<string>('handle')) || null
+    }
     const updatedDuel = await db
       .prepare(
-        'UPDATE duels SET reply = ? WHERE id = ? AND reply IS NULL AND note IS NULL AND expires > ? AND owner != ? RETURNING id, name, greeting, sender',
+        `UPDATE duels SET reply = ?, reply_name = ?, reply_owner = ? WHERE id = ? AND reply IS NULL AND note IS NULL AND expires > ? AND owner != ? RETURNING ${DUEL_COLUMNS}`,
       )
-      .bind(JSON.stringify(boop), duelId, time, owner)
-      .first<{ id: string; name: string; greeting: string | null; sender: string }>()
+      .bind(JSON.stringify(boop), replyName, owner, duelId, time, owner)
+      .first<DuelRow>()
     if (!updatedDuel) {
       reject('This link is yours, expired or already answered. Start a fresh boop!', 409)
     }
-    publishDuelUpdate({
-      id: updatedDuel.id,
-      name: updatedDuel.name,
-      ...(updatedDuel.greeting ? { greeting: updatedDuel.greeting } : {}),
-      sender: JSON.parse(updatedDuel.sender) as Boop,
-      reply: boop,
-    })
+    duelData = readDuel(updatedDuel)
+    publishDuelUpdate(duelData)
   }
 
   const cert = await db
@@ -401,6 +410,7 @@ app.post('/api/boop', async (c) => {
     token,
     boop,
     cert: cert ?? null,
+    ...(duelData ? { duel: duelData } : {}),
     ...(groupData ? { group: groupData } : {}),
   })
 })
@@ -424,31 +434,105 @@ async function resolveSenderName(
 
 app.post('/api/duel', async (c) => {
   const { owner, boop } = await requireSession(c)
-  const body = await readJson<{ name?: unknown; greeting?: unknown }>(c)
+  const body = await readJson<{
+    name?: unknown
+    target?: unknown
+    greeting?: unknown
+    design?: unknown
+    to?: unknown
+  }>(c)
+  if (
+    body.design !== undefined &&
+    (typeof body.design !== 'string' || !Object.hasOwn(stationery, body.design))
+  ) {
+    reject('Choose a card design.', 400)
+  }
+  const card = body.design ? { design: body.design as Design, to: cardText(body.to, 28) } : undefined
   const name = await resolveSenderName(c.env.DB, owner, body.name)
-  const greeting = sanitizeShortText(body.greeting, 80)
+  const target = card ? '' : sanitizeShortText(body.target, 28)
+  const greeting = card
+    ? cardMessage(body.greeting) || stationery[card.design].wish
+    : sanitizeShortText(body.greeting, 80)
 
   await consumeLimit(c.env.DB, 'share:' + owner, 15)
 
   const id = uuid().slice(0, 14)
   const now = Date.now()
+  const expires = now + DUEL_TTL_MS
   await c.env.DB.prepare(
-    'INSERT INTO duels (id, owner, name, greeting, sender, reply, note, expires, created_at) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)',
+    'INSERT INTO duels (id, owner, name, target, greeting, card, sender, reply, reply_name, reply_owner, note, expires, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?)',
   )
-    .bind(id, owner, name, greeting || null, JSON.stringify(boop), now + DUEL_TTL_MS, now)
+    .bind(
+      id,
+      owner,
+      name,
+      target || null,
+      greeting || null,
+      card ? JSON.stringify(card) : null,
+      JSON.stringify(boop),
+      expires,
+      now,
+    )
     .run()
 
   return c.json({
     id,
     name,
+    ...(target ? { target } : {}),
     ...(greeting ? { greeting } : {}),
+    ...(card ? { card } : {}),
     sender: boop,
+    createdAt: now,
+    expires,
   } satisfies Duel)
 })
 
+app.get('/api/duels', async (c) => {
+  const { owner } = await requireSession(c)
+  const [duels, groups] = await Promise.all([
+    loadOwnerDuels(c.env.DB, owner),
+    loadOwnerGroups(c.env.DB, owner),
+  ])
+  return c.json({ ...duels, groups })
+})
+
+app.get('/api/duels/lookup', async (c) => {
+  const raw = c.req.query('ids') || ''
+  const ids = raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  return c.json({ duels: await loadDuelsByIds(c.env.DB, ids) })
+})
+
+app.get('/api/groups/lookup', async (c) => {
+  const raw = c.req.query('ids') || ''
+  const ids = raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  return c.json({ groups: await loadGroupsByIds(c.env.DB, ids) })
+})
+
+app.post('/api/duel/:id/cancel', async (c) => {
+  const { owner } = await requireSession(c)
+  const id = c.req.param('id')
+  const res = await c.env.DB.prepare(
+    'DELETE FROM duels WHERE id = ? AND owner = ? AND reply IS NULL AND note IS NULL',
+  )
+    .bind(id, owner)
+    .run()
+  if (!res.meta.changes) {
+    reject('Challenge not found or already answered.', 404)
+  }
+  publishDuelExpired(id)
+  return c.json({ ok: true, id })
+})
+
 app.get('/api/duel/:id', async (c) => {
-  const duel = await loadDuel(c.env.DB, c.req.param('id'))
-  if (!duel) reject('This boop has drifted out of orbit. Links last seven days.', 404)
+  const viewerOwner = await optionalSessionOwner(c)
+  const duel = await loadDuel(c.env.DB, c.req.param('id'), Date.now(), viewerOwner)
+  if (!duel) reject('This link is missing or expired. Links last 7 days.', 404)
   return c.json(duel)
 })
 
@@ -470,20 +554,14 @@ app.post('/api/duel/:id/note', async (c) => {
       .slice(0, 280) || 'Beep boop.'
 
   const row = await c.env.DB.prepare(
-    'UPDATE duels SET note = ? WHERE id = ? AND expires > ? AND reply IS NULL AND note IS NULL RETURNING id, name, greeting, sender, note',
+    `UPDATE duels SET note = ? WHERE id = ? AND expires > ? AND reply IS NULL AND note IS NULL RETURNING ${DUEL_COLUMNS}`,
   )
     .bind(note, c.req.param('id'), Date.now())
-    .first<{ id: string; name: string; greeting: string | null; sender: string; note: string }>()
+    .first<DuelRow>()
 
   if (!row) reject('This link expired or already has a reply.', 409)
 
-  publishDuelUpdate({
-    id: row.id,
-    name: row.name,
-    ...(row.greeting ? { greeting: row.greeting } : {}),
-    sender: JSON.parse(row.sender) as Boop,
-    note: row.note,
-  })
+  publishDuelUpdate(readDuel(row))
 
   return c.json({ note: row.note })
 })
@@ -492,7 +570,7 @@ app.post('/api/group', async (c) => {
   const { owner, boop } = await requireSession(c)
   const body = await readJson<{ title?: unknown; name?: unknown; greeting?: unknown }>(c)
   const hostName = await resolveSenderName(c.env.DB, owner, body.name)
-  const title = sanitizeShortText(body.title, 48) || `${hostName}'s Holiday Roll-Call`
+  const title = sanitizeShortText(body.title, 48) || `${hostName}'s race`
   const greeting = sanitizeShortText(body.greeting, 80)
 
   await consumeLimit(c.env.DB, 'group:' + owner, 10)
@@ -534,7 +612,7 @@ app.post('/api/group', async (c) => {
 
 app.get('/api/group/:id', async (c) => {
   const group = await loadGroup(c.env.DB, c.req.param('id'))
-  if (!group) reject('This holiday roll-call drifted out of orbit. Links last seven days.', 404)
+  if (!group) reject('This race link is missing or expired. Links last 7 days.', 404)
   return c.json(group)
 })
 
@@ -550,7 +628,7 @@ app.post('/api/group/:id/note', async (c) => {
 
   const groupId = c.req.param('id')
   if (!/^[a-z0-9]{6,32}$/i.test(groupId)) {
-    reject('This holiday roll-call drifted out of orbit. Links last seven days.', 404)
+    reject('This race link is missing or expired. Links last 7 days.', 404)
   }
 
   const body = await readJson<{ name?: unknown; note?: unknown }>(c)
@@ -572,10 +650,10 @@ app.post('/api/group/:id/note', async (c) => {
     .first<{ expires: number; total: number }>()
 
   if (!check || check.expires <= now) {
-    reject('This holiday roll-call drifted out of orbit. Links last seven days.', 404)
+    reject('This race link is missing or expired. Links last 7 days.', 404)
   }
   if (check.total >= 25) {
-    reject('This group roll-call is full (25/25). Start a fresh one!', 409)
+    reject('This race is full. All 25 spots are taken.', 409)
   }
 
   const botOwner = 'bot:' + uuid().slice(0, 14)
@@ -587,7 +665,7 @@ app.post('/api/group/:id/note', async (c) => {
 
   const group = await loadGroup(c.env.DB, groupId, now)
   if (!group) {
-    reject('This holiday roll-call drifted out of orbit. Links last seven days.', 404)
+    reject('This race link is missing or expired. Links last 7 days.', 404)
   }
 
   publishGroupUpdate(group)
@@ -679,7 +757,7 @@ app.get('/api/cert/:handle', async (c) => {
   )
     .bind(c.req.param('handle').toLowerCase())
     .first<Certificate>()
-  if (!record) reject('No specimen found under that name.', 404)
+  if (!record) reject('No certificate found for that name.', 404)
   return c.json(record)
 })
 
@@ -788,12 +866,12 @@ app.get('*', async (c) => {
 
   if (registry) {
     title = 'Department of Ambient Meat'
-    description = 'Look up a public Meat Certificate and check the freshness of a registered specimen.'
+    description = 'Find a Meat Certificate and see when the player last booped.'
     imageUrl = origin + '/share/department.png'
   } else if (isGuide) {
     title = "How Bots Can't Boop Works"
     description =
-      'A fun, visual guide to how WebAuthn passkeys, one-time challenges, and Meat Certificates keep bots out.'
+      'See how to play, ping an AI chatbot and save a Meat Certificate with a passkey.'
   } else {
     await ensureDb(c.env.DB)
 
@@ -804,13 +882,20 @@ app.get('*', async (c) => {
         ? 'Mutual Boop!'
         : duel.note
           ? 'Bot note'
-          : `${duel.name} booped. Your turn!`
-      const greetingPrefix = duel.greeting ? `“${duel.greeting}” · ` : ''
-      description = duel.reply
-        ? `${greetingPrefix}${duel.name} (${(duel.sender.ms / 1000).toFixed(2)}s) & Friend (${(duel.reply.ms / 1000).toFixed(2)}s) · Bots Can’t Boop`
-        : duel.note
-          ? `“${duel.note.slice(0, 110)}”${duel.greeting ? ` · ${duel.greeting}` : ''} · Bots Can’t Boop`
-          : `${greetingPrefix}Appendage reflex ${(duel.sender.ms / 1000).toFixed(2)}s · Bots Can’t Boop`
+          : duel.card
+            ? `${duel.name} sent you a card!`
+            : `${duel.name} booped. Your turn!`
+      if (duel.card) {
+        description = 'Open your card at Bots Can’t Boop' + (duel.reply || duel.note ? '.' : ' and send a boop back!')
+      } else {
+        const greetingPrefix = duel.greeting ? `“${duel.greeting}” · ` : ''
+        const replyLabel = duel.replyName || 'Friend'
+        description = duel.reply
+          ? `${greetingPrefix}${duel.name} (${boopTime(duel.sender.ms)}) & ${replyLabel} (${boopTime(duel.reply.ms)}) · Bots Can’t Boop`
+          : duel.note
+            ? `“${duel.note.slice(0, 110)}”${duel.greeting ? ` · ${duel.greeting}` : ''} · Bots Can’t Boop`
+            : `${greetingPrefix}Beat ${boopTime(duel.sender.ms)} or leave a bot note · Bots Can’t Boop`
+      }
       const stateTag = duel.reply ? 'm' : duel.note ? 'n' : 'p'
       imageUrl = `${origin}/api/og/duel/${encodeURIComponent(duel.id)}.png?s=${stateTag}${duel.greeting ? '&g=1' : ''}`
     } else if (groupId) {
@@ -823,7 +908,7 @@ app.get('*', async (c) => {
         undefined,
       )
       title = `${group.title} · Bots Can't Boop`
-      description = `${humanCount} real humans checked in${fastest ? ' · Fastest ' + (fastest / 1000).toFixed(2) + 's' : ''}${group.greeting ? ' · ' + group.greeting : ''}`
+      description = `${humanCount} ${humanCount === 1 ? 'player' : 'players'} checked in${fastest != null ? ' · Fastest ' + boopTime(fastest) : ''}${group.greeting ? ' · ' + group.greeting : ''}`
       imageUrl = `${origin}/api/og/group/${encodeURIComponent(group.id)}.png?n=${group.entries.length}`
     } else {
       const cert = await c.env.DB.prepare(

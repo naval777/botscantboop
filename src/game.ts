@@ -8,14 +8,18 @@ import {
   isHolidaySeason,
   type Boop,
   type Certificate,
+  type Duel,
   type GroupRollCall,
   type Style,
 } from './shared'
+
+export type DuelHistory = { sent: Duel[]; received: Duel[]; groups: GroupRollCall[] }
 
 export type Scan = {
   token: string
   boop: Boop
   cert: Certificate | null
+  duel?: Duel
   group?: GroupRollCall
 }
 export type Stats = { count: number; demo: boolean; siteKey?: string }
@@ -82,6 +86,166 @@ export function clearSessionToken() {
     /* Ignore storage errors. */
   }
 }
+
+export type TrackedDuelRef = {
+  id: string
+  role: 'sent' | 'received'
+  expires: number
+}
+
+const TRACKED_DUELS_KEY = 'myDuels'
+const TRACKED_GROUPS_KEY = 'myGroups'
+const SEEN_DUELS_KEY = 'seenDuels'
+const WEEK_MS = 7 * 86_400_000
+
+export function loadTrackedDuels(now = Date.now()): TrackedDuelRef[] {
+  const byId = new Map<string, TrackedDuelRef>()
+  try {
+    const raw = localStorage.getItem(TRACKED_DUELS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (
+            item &&
+            typeof item.id === 'string' &&
+            (item.role === 'sent' || item.role === 'received') &&
+            typeof item.expires === 'number' &&
+            item.expires > now
+          ) {
+            byId.set(item.id, item)
+          }
+        }
+      }
+    }
+    // Also pick up legacy sent:<id> keys from before myDuels existed.
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key?.startsWith('sent:')) continue
+      const id = key.slice(5)
+      const expires = Number(localStorage.getItem(key))
+      if (id && expires > now && !byId.has(id)) {
+        byId.set(id, { id, role: 'sent', expires })
+      }
+    }
+  } catch {
+    /* Ignore storage errors. */
+  }
+  return [...byId.values()].slice(0, 30)
+}
+
+export function recordTrackedDuel(duel: Duel, role: 'sent' | 'received') {
+  const now = Date.now()
+  const expires = duel.expires ?? now + WEEK_MS
+  try {
+    if (role === 'sent') {
+      localStorage.setItem('sent:' + duel.id, String(expires))
+    } else if (duel.reply) {
+      localStorage.setItem('reply:' + duel.id, String(duel.reply.number))
+    }
+    const existing = loadTrackedDuels(now).filter((item) => item.id !== duel.id)
+    const next = [{ id: duel.id, role, expires }, ...existing].slice(0, 30)
+    localStorage.setItem(TRACKED_DUELS_KEY, JSON.stringify(next))
+  } catch {
+    /* Ignore storage quota errors. */
+  }
+}
+
+export function pruneTrackedDuels(activeIds: Set<string>, checkedIds: Set<string>) {
+  try {
+    const existing = loadTrackedDuels()
+    const next = existing.filter((item) => !checkedIds.has(item.id) || activeIds.has(item.id))
+    localStorage.setItem(TRACKED_DUELS_KEY, JSON.stringify(next))
+  } catch {
+    /* Ignore storage errors. */
+  }
+}
+
+export function removeTrackedDuel(id: string) {
+  try {
+    localStorage.removeItem('sent:' + id)
+    const next = loadTrackedDuels().filter((item) => item.id !== id)
+    localStorage.setItem(TRACKED_DUELS_KEY, JSON.stringify(next))
+  } catch {
+    /* Ignore storage errors. */
+  }
+}
+
+export type TrackedGroupRef = { id: string; expires: number }
+
+export function loadTrackedGroups(now = Date.now()): TrackedGroupRef[] {
+  const byId = new Map<string, TrackedGroupRef>()
+  try {
+    const raw = localStorage.getItem(TRACKED_GROUPS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item.id === 'string' && typeof item.expires === 'number' && item.expires > now) {
+            byId.set(item.id, item)
+          }
+        }
+      }
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key?.startsWith('group:')) continue
+      const id = key.slice(6)
+      const expires = Number(localStorage.getItem(key))
+      if (id && expires > now && !byId.has(id)) {
+        byId.set(id, { id, expires })
+      }
+    }
+  } catch {
+    /* Ignore storage errors. */
+  }
+  return [...byId.values()].slice(0, 20)
+}
+
+export function recordTrackedGroup(group: GroupRollCall) {
+  const now = Date.now()
+  const expires = group.expiresAt || now + WEEK_MS
+  try {
+    localStorage.setItem('group:' + group.id, String(expires))
+    const existing = loadTrackedGroups(now).filter((item) => item.id !== group.id)
+    localStorage.setItem(TRACKED_GROUPS_KEY, JSON.stringify([{ id: group.id, expires }, ...existing].slice(0, 20)))
+  } catch {
+    /* Ignore storage quota errors. */
+  }
+}
+
+export function pruneTrackedGroups(activeIds: Set<string>, checkedIds: Set<string>) {
+  try {
+    const existing = loadTrackedGroups()
+    const next = existing.filter((item) => !checkedIds.has(item.id) || activeIds.has(item.id))
+    localStorage.setItem(TRACKED_GROUPS_KEY, JSON.stringify(next))
+  } catch {
+    /* Ignore storage errors. */
+  }
+}
+
+export function loadSeenDuels(): Set<string> {
+  try {
+    const raw = localStorage.getItem(SEEN_DUELS_KEY)
+    if (!raw) return new Set()
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed)
+      ? new Set(parsed.filter((v): v is string => typeof v === 'string'))
+      : new Set()
+  } catch {
+    return new Set()
+  }
+}
+
+export function markDuelSeen(id: string) {
+  try {
+    const seen = loadSeenDuels()
+    seen.add(id)
+    localStorage.setItem(SEEN_DUELS_KEY, JSON.stringify([...seen].slice(-60)))
+  } catch {
+    /* Ignore storage errors. */
+  }
+}
 export const device =
   localStorage.getItem('device') || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 localStorage.setItem('device', device)
@@ -91,63 +255,112 @@ export async function api<T>(path: string, data?: unknown, token?: string): Prom
   if (token) headers.Authorization = 'Bearer ' + token
   if (data) headers['Content-Type'] = 'application/json'
   const res = await fetch('/api/' + path, {
+    signal: AbortSignal.timeout(15000),
     method: data ? 'POST' : 'GET',
     headers,
     body: JSON.stringify(data),
+  }).catch(() => {
+    throw Error('Check your connection and try again.')
   })
   if (!res.headers.get('Content-Type')?.includes('application/json'))
-    throw Error('The probes lost the signal. Try again.')
+    throw Error('Couldn’t reach the game. Try again.')
   const body = (await res.json()) as T & { error?: string }
   if (!res.ok) throw Error(body.error || 'Please try again.')
   return body
 }
 
-let challengeToken = ''
-let resetCheck: (() => void) | undefined
-type Turnstile = { render: (el: string, options: object) => string; reset: (id: string) => void }
-export function prepareCheck(sitekey: string, force = false) {
-  if (document.querySelector('#turnstile') || (!force && localStorage.getItem('passkey'))) return
+type Turnstile = {
+  render: (el: HTMLElement, options: object) => string
+  remove: (id: string) => void
+}
+let check: { token: Promise<string>; remove: () => void } | undefined
+const unavailable = 'Couldn’t load the passkey check. Try again.'
+
+// Prepare Turnstile before the tap for players who need a new passkey. A failed load must
+// be removable so the next attempt can create a fresh widget and script.
+export function prepareCheck(sitekey: string) {
+  if (check || localStorage.getItem('passkey')) return
   const div = document.createElement('div')
-  div.id = 'turnstile'
-  document.body.appendChild(div)
   const script = document.createElement('script')
-  script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-  script.onload = () => {
-    const check = (window as unknown as { turnstile: Turnstile }).turnstile
-    const id = check.render('#turnstile', {
-      sitekey,
-      callback: (token: string) => (challengeToken = token),
-      'expired-callback': () => check.reset(id),
-    })
-    resetCheck = () => {
-      challengeToken = ''
-      check.reset(id)
+  let id: string | undefined
+  let disposed = false
+  const widget = () => (window as unknown as { turnstile?: Turnstile }).turnstile
+  const token = new Promise<string>((resolve, reject) => {
+    const fail = () => reject(Error(unavailable))
+    const render = () => {
+      if (disposed) return
+      try {
+        id = widget()!.render(div, {
+          sitekey,
+          callback: resolve,
+          'error-callback': fail,
+          'expired-callback': clearCheck,
+          'timeout-callback': fail,
+        })
+      } catch {
+        fail()
+      }
     }
+    document.body.appendChild(div)
+    if (widget()) render()
+    else {
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      script.onload = render
+      script.onerror = fail
+      document.head.appendChild(script)
+    }
+  })
+  // The player may still be reading the passkey explanation.
+  void token.catch(() => {})
+  check = {
+    token,
+    remove() {
+      disposed = true
+      if (id) widget()?.remove(id)
+      script.remove()
+      div.remove()
+    },
   }
-  document.head.appendChild(script)
+}
+
+export function clearCheck() {
+  const previous = check
+  check = undefined
+  previous?.remove()
+}
+
+async function registrationCheck(sitekey: string) {
+  prepareCheck(sitekey)
+  let timeout: number | undefined
+  try {
+    return await Promise.race([
+      check!.token,
+      new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => reject(Error(unavailable)), 8000)
+      }),
+    ])
+  } finally {
+    window.clearTimeout(timeout)
+    clearCheck()
+  }
 }
 
 export async function boop(
-  style: Style,
-  ms: number,
+  data: { style: Style; duel?: string; group?: string; name?: string },
   stats: Stats,
-  duel?: string,
-  mode: 'auto' | 'get' = 'auto',
-  group?: string,
-  name?: string,
+  mode: 'auto' | 'get',
+  started: number,
+  onConfirmed: () => void,
 ) {
-  const data = { style, ms, device, duel, group, name }
   if (stats.demo) {
-    const result = await api<Scan>('boop', data)
+    const result = await api<Scan>('boop', { ...data, device, ms: 1500 })
     saveSessionToken(result.token)
     return result
   }
   if (!window.PublicKeyCredential) throw Error('Open in a browser with passkey support to play.')
   const hint = localStorage.getItem('passkey')
-  if (mode !== 'get' && !hint && stats.siteKey && !challengeToken) {
-    prepareCheck(stats.siteKey, true)
-    throw Error('Still warming up the scanner. Try again in a moment.')
-  }
+  const challengeToken =
+    mode !== 'get' && !hint && stats.siteKey ? await registrationCheck(stats.siteKey) : undefined
   type Options = { id: string } & (
     | { kind: 'create'; options: PublicKeyCredentialCreationOptionsJSON }
     | { kind: 'get'; options: PublicKeyCredentialRequestOptionsJSON }
@@ -160,27 +373,27 @@ export async function boop(
     })
     if (opts.kind === 'create' && hint) {
       localStorage.removeItem('passkey')
-      if (stats.siteKey) prepareCheck(stats.siteKey, true)
     }
     const response =
       opts.kind === 'create'
         ? await startRegistration({ optionsJSON: opts.options })
         : await startAuthentication({ optionsJSON: opts.options })
-    const result = await api<Scan>('boop', { ...data, id: opts.id, response })
+    // Time the tap through the device prompt, excluding the score submission.
+    const ms = Math.max(1, Math.round(performance.now() - started))
+    onConfirmed()
+    const result = await api<Scan>('boop', { ...data, device, ms, id: opts.id, response })
     localStorage.setItem('passkey', response.id)
     saveSessionToken(result.token)
     return result
   } catch (e) {
-    resetCheck?.()
     if (hint && e instanceof Error && /unknown passkey|registration check/i.test(e.message)) {
       localStorage.removeItem('passkey')
-      if (stats.siteKey) prepareCheck(stats.siteKey, true)
     }
     if (e instanceof Error && e.name === 'NotAllowedError')
       throw Error(
         mode === 'get'
-          ? 'No synced passkey selected. Boop the toy to create one!'
-          : 'Scan canceled. Boop again whenever you’re ready.',
+          ? 'No passkey selected. Try again or tap the toy to create one.'
+          : 'Passkey check canceled. No score was saved.',
       )
     throw e
   }
@@ -194,7 +407,6 @@ export function ago(time: number, now = Date.now()) {
   if (secs < 86400) return Math.floor(secs / 3600) + 'h ago'
   return Math.floor(secs / 86400) + 'd ago'
 }
-export const seconds = (ms: number) => (ms / 1000).toFixed(2) + 's'
 
 export function freshnessCountdown(time: number, now = Date.now()) {
   const age = Math.max(0, now - time)
@@ -212,16 +424,9 @@ export function freshnessCountdown(time: number, now = Date.now()) {
   }
   if (age < 30 * day) {
     const days = Math.max(1, Math.ceil((30 * day - age) / day))
-    return `Expires to Check the Date in ${days}d`
+    return `Turns “Check the Date” in ${days}d`
   }
-  return 'Past its date — boop to refresh'
-}
-
-export function reflexTier(ms: number) {
-  if (ms < 1000) return 'Lightning Paw'
-  if (ms < 2500) return 'Crisp Reflex'
-  if (ms < 5000) return 'Steady Booper'
-  return 'Deep Thinker'
+  return 'Boop again to make it fresh'
 }
 
 let audio: AudioContext | undefined

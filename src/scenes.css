@@ -267,10 +267,6 @@
   font-size: 17px;
 }
 /* Interstellar post */
-.outcome.share {
-  width: min(92vw, 580px);
-}
-.share .panel,
 .postcard {
   position: relative;
   background:
@@ -292,23 +288,6 @@
     0 13px 0 1px #201439,
     0 22px 36px #25204477;
   text-shadow: none;
-}
-.share .inside {
-  padding: 24px clamp(14px, 4vw, 30px) 16px;
-}
-.share form {
-  gap: 12px;
-}
-.mailHead {
-  min-height: 96px;
-  padding-right: 115px;
-  text-align: left;
-  position: relative;
-}
-.mailHead h2 {
-  font-size: clamp(31px, 5vw, 45px);
-  color: #b63243;
-  margin-top: 5px;
 }
 .postage {
   position: absolute;
@@ -336,100 +315,8 @@
   rotate: -15deg;
   opacity: 0.7;
 }
-.postSketch {
-  height: 58px;
-  overflow: hidden;
-  position: relative;
-  border-radius: 3px;
-  background: linear-gradient(#86ccd9, #ffe2ac);
-}
-.postSketch i,
-.postSketch:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #779bbb;
-  clip-path: polygon(
-    0 65%,
-    18% 10%,
-    33% 72%,
-    45% 28%,
-    65% 84%,
-    82% 16%,
-    100% 72%,
-    100% 100%,
-    0 100%
-  );
-}
-.postSketch i:nth-child(2) {
-  background: #396484;
-  scale: -1 1;
-  translate: 0 14px;
-}
-.postSketch:after {
-  background: #214864;
-  scale: 1.4 1;
-  translate: 0 29px;
-}
-.postSketch i:nth-child(3) {
-  background: #fff1b6;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  left: 58%;
-  top: 12%;
-  clip-path: none;
-}
-.postSketch span {
-  font-size: 19px;
-  color: white;
-  position: absolute;
-  left: 30%;
-  top: 7%;
-}
-.share input,
-.share textarea {
-  border: 0;
-  border-bottom: 2px solid #5f7983;
-  border-radius: 0;
-  background: #fdf1cf;
-  padding: 4px 8px;
-  font: 700 26px/1.15 var(--hand);
-}
-.share :is(input, textarea)::placeholder {
-  color: #5b7183;
-}
-.share :is(input, textarea):focus {
-  border-color: #bb3546;
-  background: white;
-}
-.share :is(small, .textLink),
 .postcard b {
   color: #213457;
-}
-.share label {
-  gap: 4px;
-  font-size: 14px;
-}
-.share .chip {
-  color: #234260;
-  border: 1px solid #698da0;
-  background: transparent;
-}
-.share .chip:is(.active, :hover) {
-  background: #234260;
-  color: white;
-}
-.share .primary {
-  background: #c63e4e;
-  color: white;
-  box-shadow:
-    inset 0 3px #ff9397,
-    inset 0 -5px #91213f,
-    0 3px #21183f;
-}
-.share [role='alert'] {
-  color: #982936;
 }
 .invitation.postcard {
   padding: 14px 100px 14px 16px;
@@ -455,85 +342,212 @@
   margin: 0 0 5px;
   padding: 0;
 }
-/* Live relay */
+.inviteCopy {
+  line-height: 1.4;
+}
+.targetHello {
+  font: 700 13px/1.2 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #19688a;
+  margin-bottom: 4px;
+}
+.beatPill {
+  display: inline-block;
+  font: 700 13px/1 var(--mono);
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #213457;
+  color: #ffe45e;
+  margin-left: 2px;
+  vertical-align: middle;
+}
+.replyNameRow {
+  margin-top: 8px;
+  max-width: 240px;
+}
+.replyNameRow input {
+  background: #fffefa;
+  color: #213457;
+  border: 1.5px solid #bda37c;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.replyNameRow input::placeholder {
+  color: #6b7285;
+}
+/* Live relay & Challenge Showcase */
 .outcome.waiting {
-  width: min(92vw, 500px);
-  margin-top: 44px;
+  width: min(94vw, 540px);
+  margin-top: 8px;
 }
 .waiting .inside {
   align-items: center;
   gap: 12px;
 }
-.signal {
+.challengeShowcase {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+.signalProbes {
   position: relative;
-  width: 94%;
-  height: clamp(100px, 21vh, 175px);
+  width: 100%;
+  height: 76px;
+}
+.signalProbes .probe {
+  display: block;
+  top: 24px;
+  width: 72px;
+}
+.signalProbes .probe.left {
+  left: 10%;
+}
+.signalProbes .probe.right {
+  right: 10%;
+}
+.signalProbes .bubble {
+  font-size: 14px;
+  bottom: 94%;
+  padding: 0.3em 0.55em;
+}
+.challengeCard {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  width: 100%;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow:
+    0 6px var(--ink),
+    inset 0 0 0 3px #ffffff38;
+  background: linear-gradient(
+    104deg,
+    #125680 5%,
+    #0887a6 49.4%,
+    #faf5b8 49.8% 50.2%,
+    #592670 50.5%,
+    #2d1854
+  );
+}
+.challengeShowcase.expired .challengeCard {
+  filter: saturate(0.55);
+  opacity: 0.88;
+}
+.challengeSide {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  padding: 14px 10px 16px;
+  min-width: 0;
+}
+.challengeSide svg {
+  width: min(74%, 90px);
+  height: 72px;
+  filter: drop-shadow(0 4px 0 #17274d);
+}
+.sideTag {
+  font: 700 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #ccf7ff;
+  opacity: 0.92;
+}
+.challengeSide strong {
+  font: 600 18px/1.15 var(--round);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.targetScore {
+  font: clamp(26px, 5.5vw, 34px) / 1 var(--display);
+  color: #ffe45e;
+  -webkit-text-stroke: 0.1em #24153e;
+  paint-order: stroke fill;
+  text-shadow: 0 3px #24153e;
+}
+.toyTag {
+  font: 600 12px/1 var(--round);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #142b4d99;
+  color: #d6fbff;
+}
+.vsCore {
   display: grid;
   place-items: center;
+  z-index: 2;
 }
-.signal .probe {
-  display: block;
-  top: 15%;
-  width: 25%;
-}
-.signal .probe.left {
-  left: 1%;
-}
-.signal .probe.right {
-  right: 1%;
-}
-.signal .bubble {
-  font-size: 16px;
-}
-.signal > div {
-  position: relative;
-  width: 21%;
-  padding: 2%;
-  aspect-ratio: 1;
+.vsCore span {
   display: grid;
-  align-items: center;
-  background: #292149;
-  border: 3px solid #74ffda;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
+  background: #ffdf56;
+  color: #21183f;
+  font: 21px/1 var(--display);
+  border: 3px solid var(--ink);
+  box-shadow:
+    0 3px var(--ink),
+    0 0 18px #ffdf5666;
+  text-shadow: none;
 }
-.signal > div:before,
-.signal > div:after {
+.mysterySlot {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 34px/1 var(--display);
+  color: #90ffe0;
+  background: #221445;
+  border: 3px dashed #74ffda;
+  text-shadow: none;
+}
+.challengeShowcase:not(.expired) .mysterySlot:before {
   position: absolute;
   content: '';
   inset: -4px;
-  border: 2px solid #b4ffef;
+  border: 2px solid #90ffe088;
   border-radius: 50%;
   animation: radio 2.4s infinite;
 }
-.signal > div:after {
-  animation-delay: -1.2s;
+.challengeShowcase.expired .mysterySlot {
+  color: #ff94b4;
+  border-color: #ff94b488;
+}
+.rivalStatus {
+  font: 600 13px/1.2 var(--round);
+  color: #dfd2ff;
+}
+.challengeQuote {
+  justify-self: center;
+  padding: 6px 16px;
+  border-radius: 12px;
+  background: #26164cd9;
+  border: 2px solid #ffda62aa;
+  color: #fff5c8;
+  font: 700 22px/1.15 var(--hand);
+  max-width: 100%;
 }
 @keyframes radio {
   from {
-    opacity: 1;
+    opacity: 0.9;
   }
   to {
     opacity: 0;
-    scale: 2.5;
-  }
-}
-.signal:before {
-  position: absolute;
-  content: '';
-  width: 65%;
-  left: 17%;
-  top: 48%;
-  height: 5px;
-  background: repeating-linear-gradient(90deg, #7bffef 0 10px, transparent 10px 20px);
-  animation: ping 1s linear infinite;
-}
-@keyframes ping {
-  to {
-    background-position: 40px;
+    scale: 1.7;
   }
 }
 .waiting h2 {
-  font-size: clamp(40px, 6vw, 60px);
+  font-size: clamp(34px, 6vw, 52px);
 }
 .waiting .panel p,
 .waiting .panel small {
@@ -544,7 +558,7 @@
     0 0 8px #21183f;
 }
 .waiting .panel small {
-  font-size: 15px;
+  font-size: 14px;
 }
 .waiting .holidayRibbon {
   font: 700 23px/1 var(--hand);
@@ -553,6 +567,44 @@
 .waiting .textLink {
   color: white;
   text-shadow: 0 1px 5px #21183f;
+}
+.shareBundle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+}
+.dispatchSecondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+.dispatchSingle {
+  width: 100%;
+}
+.waiting .dispatchSecondary .secondary {
+  font-size: 16px;
+  padding: 10px 8px 13px;
+  line-height: 1.15;
+}
+.liveNote {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.dispatchFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 14px;
+}
+.dispatchFooter .textLink {
+  font-size: 16px;
 }
 /* Mission control and the probe lab */
 .outcome.group {
@@ -809,39 +861,38 @@ dialog:has(.labBanner) .previewNote {
   .prize svg {
     width: 41vw;
   }
-  .share .postage {
-    width: 61px;
-  }
-  .mailHead {
-    padding-right: 78px;
-    min-height: 80px;
-  }
-  .postSketch {
-    height: 36px;
-  }
-  .share .typeLabel {
-    font-size: 10px;
-  }
   .postcard .holidayRibbon {
     font-size: 20px;
   }
-  .signal .bubble {
+  .signalProbes .bubble {
     font-size: 13px;
   }
 }
-@media (max-width: 380px) {
-  .mailHead h2 {
-    font-size: 25px;
+@media (max-width: 420px) {
+  .dispatchSecondary {
+    grid-template-columns: 1fr;
   }
-  .mailHead .typeLabel {
-    font-size: 9px;
+  .challengeSide {
+    padding: 12px 6px 14px;
   }
-  .signal .probe .bubble {
-    font-size: 12px;
+  .challengeSide svg {
+    height: 60px;
+  }
+  .mysterySlot {
+    width: 56px;
+    height: 56px;
+    font-size: 28px;
+  }
+  .vsCore span {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
   }
 }
-.share .panel > .textLink:last-child {
-  text-shadow: none;
+@media (max-width: 380px) {
+  .signalProbes .probe .bubble {
+    font-size: 12px;
+  }
 }
 .postcard + .prompt {
   margin-top: 25px;
@@ -854,55 +905,58 @@ dialog:has(.labBanner) .previewNote {
     padding-block: 14px;
   }
   .outcome.waiting {
-    margin-top: 36px;
+    margin-top: 4px;
   }
-  .waiting .signal {
-    height: 112px;
-    width: 80%;
+  .signalProbes {
+    height: 64px;
   }
-  .waiting .signal .probe {
-    top: 4%;
+  .signalProbes .probe {
+    top: 18px;
+    width: 62px;
   }
   .waiting .inside {
     gap: 9px;
   }
   .waiting .secondary {
-    padding: 8px 12px 12px;
-    font-size: 19px;
+    padding: 8px 10px 11px;
+    font-size: 16px;
   }
   .prize svg {
     width: min(22vh, 180px);
-  }
-  .outcome.share .inside {
-    padding-block: 18px 10px;
-  }
-  .share form {
-    gap: 9px;
   }
 }
 .labBanner .scope {
   grid-row: auto;
 }
-.outcome.share .panel button:focus-visible {
-  outline-color: #ab304a;
-}
 @media (max-width: 560px) {
-  footer:has(.resumeBtn) {
+  footer:has(.resumeBtn),
+  footer:has(.challengesBtn) {
     height: auto;
     padding-block: 12px;
   }
-  .footerLinks .resumeBtn {
+  .footerLinks .resumeBtn,
+  .footerLinks .challengesBtn {
     max-width: 95vw;
     overflow-wrap: anywhere;
   }
-  .waiting .signal {
-    height: 118px;
+  .signalProbes {
+    height: 64px;
+  }
+  .signalProbes .probe {
+    width: 62px;
+    top: 18px;
+  }
+  .signalProbes .probe.left {
+    left: 6%;
+  }
+  .signalProbes .probe.right {
+    right: 6%;
   }
   .waiting .inside {
     gap: 10px;
   }
   .waiting .secondary {
-    font-size: 18px;
-    padding: 9px 9px 13px;
+    font-size: 16px;
+    padding: 9px 9px 12px;
   }
 }

@@ -16,7 +16,7 @@ try {
   await page.addStyleTag({
     content: `
     :root {--unit:9px}
-    header, footer, .prompt, .picker, .bubble {display:none}
+    header, footer, .prompt, .roundHint, .playTag, .picker, .bubble {display:none}
     .stage { margin-top:40px }
   `,
   })

@@ -1,23 +1,104 @@
 export const toys = {
-  cat: { name: 'Cat Nose', prompt: "Boop the cat's nose!", object: "cat's nose" },
+  cat: { name: 'Cat Nose', prompt: "Tap the cat's nose!", object: "cat's nose" },
   bell: { name: 'Brass Bell', prompt: 'Ring the bell!', object: 'brass bell' },
   arcade: { name: 'Big Red', prompt: 'Mash the button!', object: 'big red button' },
   stamp: { name: 'Deli Stamp', prompt: 'Slam the stamp!', object: 'deli stamp' },
-  santa: { name: 'Santa', prompt: "Ho-ho-boop Santa's nose!", object: "Santa's nose" },
+  santa: { name: 'Santa', prompt: "Tap Santa's nose!", object: "Santa's nose" },
 }
 export type Style = keyof typeof toys
 export const baseStyles: Style[] = ['cat', 'bell', 'arcade', 'stamp']
 export const styles = Object.keys(toys) as Style[]
 
+// Preserve millisecond differences between players while showing seconds.
+export function boopTime(ms: number) {
+  return ms / 1000 + ' s'
+}
+
 export type Boop = { number: number; ms: number; time: number; style: Style }
+export const stationery = {
+  sky: {
+    label: 'Hello',
+    title: 'Just a little hello',
+    wish: 'Saw this little face and thought of you.',
+  },
+  birthday: {
+    label: 'Birthday',
+    title: 'Happy birthday!',
+    wish: 'Save me a slice. I’ll bring the terrible singing.',
+  },
+  moon: {
+    label: 'Love',
+    title: 'To the moon & back',
+    wish: 'Of all the people in this universe, you’re my favorite.',
+  },
+  snow: {
+    label: 'Holiday',
+    title: 'Warm wishes',
+    wish: 'Wish we could share a blanket and a mug of cocoa. Happy holidays!',
+  },
+}
+export type Design = keyof typeof stationery
+export type GreetingCard = { design: Design; to: string }
+export const noteLimit = 160
+export function cardText(value: unknown, limit: number) {
+  return typeof value === 'string'
+    ? value
+        .replace(/[\s\u0000-\u001F\u007F]+/g, ' ')
+        .trim()
+        .slice(0, limit)
+    : ''
+}
+// Keep short paragraphs while reserving room for the salutation and signature.
+export function cardMessage(value: unknown) {
+  if (typeof value !== 'string') return ''
+  return value
+    .slice(0, noteLimit)
+    .trim()
+    .split(/\r?\n/)
+    .map((line, i) => (i === 0 ? '' : i <= 3 ? '\n' : ' ') + cardText(line, noteLimit))
+    .join('')
+}
 export type Duel = {
+  card?: GreetingCard
   id: string
   name: string
+  target?: string
   greeting?: string
   sender: Boop
   reply?: Boop
+  replyName?: string
   note?: string
+  createdAt?: number
+  expires?: number
+  mine?: boolean
 }
+
+export function timeLeft(expires: number, now = Date.now()): string {
+  const left = expires - now
+  if (left <= 0) return 'Expired'
+  const day = 86_400_000
+  const hour = 3_600_000
+  const min = 60_000
+  if (left >= day) {
+    const days = Math.floor(left / day)
+    const hours = Math.floor((left % day) / hour)
+    return hours > 0 ? `${days}d ${hours}h left` : `${days}d left`
+  }
+  if (left >= hour) {
+    const hours = Math.floor(left / hour)
+    const mins = Math.floor((left % hour) / min)
+    return mins > 0 ? `${hours}h ${mins}m left` : `${hours}h left`
+  }
+  const mins = Math.max(1, Math.ceil(left / min))
+  return `${mins}m left`
+}
+
+export const challengeTaunts = [
+  'Bet you can’t beat my time!',
+  'Prove you’re not a bot.',
+  'Fastest finger wins.',
+  'My cat could boop faster.',
+]
 export type GroupEntry = {
   name: string
   style: Style
@@ -62,10 +143,10 @@ export function isNewYearPhase(now = Date.now()): boolean {
 }
 
 export const holidayGreetings = [
-  'Merry Christmas — 100% human, zero AI slop!',
+  'Merry Christmas! Can you beat my boop?',
   'Happy 2027 — still made of meat!',
   'Out of Office. Gone booping.',
-  'Warm holiday wishes from a real finger!',
+  'Warm wishes from the boop department!',
 ]
 
 export const reserved = new Set(
@@ -76,7 +157,7 @@ export const reserved = new Set(
 export function handleError(handle: string) {
   if (reserved.has(handle)) return 'That name is reserved. Try another one.'
   if (!/^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$/.test(handle) || handle.startsWith('xn--'))
-    return 'Use 1–24 letters, numbers or internal hyphens.'
+    return 'Use 1–24 letters or numbers. Hyphens can go in the middle.'
 }
 
 export const grades = ['Prime Cut', 'Pantry Temp', 'Questionable', 'Check the Date']
@@ -101,7 +182,7 @@ export function normalizeProfileUrl(raw: string): { url?: string; error?: string
     return { error: 'Profile URL must start with https://.' }
   }
   if (parsed.username || parsed.password) {
-    return { error: 'Profile URL cannot include embedded credentials.' }
+    return { error: 'Remove the username or password from the link.' }
   }
   const host = parsed.hostname.toLowerCase()
   if (
@@ -115,7 +196,7 @@ export function normalizeProfileUrl(raw: string): { url?: string; error?: string
     /^\d+\.\d+\.\d+\.\d+$/.test(host) ||
     host.includes(':')
   ) {
-    return { error: 'Use a public external profile domain (e.g. x.com, mastodon.social, gravatar.com).' }
+    return { error: 'Use a public profile link, like https://gravatar.com/you.' }
   }
   return { url: parsed.href }
 }

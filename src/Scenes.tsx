@@ -1,5 +1,5 @@
 import { Probe, Sprite } from './Art'
-import { type Style } from './shared'
+import { boopTime, toys, type Duel, type Style } from './shared'
 
 export function Postage({ kind, holiday }: { kind: Style; holiday: boolean }) {
   return (
@@ -15,14 +15,43 @@ export function Postage({ kind, holiday }: { kind: Style; holiday: boolean }) {
   )
 }
 
-export function Signal({ kind, holiday }: { kind: Style; holiday: boolean }) {
+export function Signal({
+  duel,
+  holiday,
+  expired = false,
+}: {
+  duel: Duel
+  holiday: boolean
+  expired?: boolean
+}) {
+  const opponent = duel.target || 'Challenger'
   return (
-    <div className="signal" aria-hidden="true">
-      <Probe side="left" text="Hello?" />
-      <Probe side="right" text="Anyone?" />
-      <div>
-        <Sprite kind={kind} holiday={holiday} />
+    <div className={'challengeShowcase' + (expired ? ' expired' : '')}>
+      <div className="signalProbes" aria-hidden="true">
+        <Probe side="left" text={expired ? 'Too slow…' : 'Beat that!'} />
+        <Probe side="right" text={expired ? 'Expired!' : 'Anyone?'} />
       </div>
+      <div className="challengeCard" aria-label="Challenge preview">
+        <div className="challengeSide mine">
+          <span className="sideTag">Target to beat</span>
+          <Sprite kind={duel.sender.style} holiday={holiday} />
+          <strong>{duel.name}</strong>
+          <span className="targetScore">{boopTime(duel.sender.ms)}</span>
+          <span className="toyTag">{toys[duel.sender.style].name}</span>
+        </div>
+        <div className="vsCore" aria-hidden="true">
+          <span>VS</span>
+        </div>
+        <div className="challengeSide rival">
+          <span className="sideTag">{expired ? 'Time’s up' : 'Open slot'}</span>
+          <div className="mysterySlot" aria-hidden="true">
+            {expired ? '✕' : '?'}
+          </div>
+          <strong>{opponent}</strong>
+          <span className="rivalStatus">{expired ? 'No reply' : 'Waiting to boop…'}</span>
+        </div>
+      </div>
+      {duel.greeting && <div className="challengeQuote">“{duel.greeting}”</div>}
     </div>
   )
 }

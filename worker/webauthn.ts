@@ -14,15 +14,7 @@ import { CHALLENGE_TTL_MS, clientIp, reject, uuid, type Ctx } from './types.ts'
 
 export type OptionsMode = 'auto' | 'get' | 'create'
 
-const VALID_TRANSPORTS = [
-  'ble',
-  'cable',
-  'hybrid',
-  'internal',
-  'nfc',
-  'smart-card',
-  'usb',
-] as const
+const VALID_TRANSPORTS = ['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb'] as const
 
 type PasskeyTransport = (typeof VALID_TRANSPORTS)[number]
 
@@ -30,6 +22,8 @@ const VALID_TRANSPORT_SET = new Set<string>(VALID_TRANSPORTS)
 
 const OPTIONS_HOURLY_LIMIT = 45
 const REGISTER_DAILY_LIMIT = 3
+const REGISTRATION_LIMIT_MESSAGE =
+  'This network has reached today’s limit for new passkeys. Use an existing passkey or try tomorrow.'
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 const TURNSTILE_TIMEOUT_MS = 5_000
 const MAX_CREDENTIAL_ID_LEN = 512
@@ -208,7 +202,13 @@ export async function createWebAuthnOptions(
   } else {
     kind = 'create'
     if (!local && ip) {
-      await peekLimit(db, 'register:' + ip, REGISTER_DAILY_LIMIT)
+      await peekLimit(
+        db,
+        'register:' + ip,
+        REGISTER_DAILY_LIMIT,
+        undefined,
+        REGISTRATION_LIMIT_MESSAGE,
+      )
     }
     if (!local) {
       if (
@@ -257,7 +257,7 @@ export async function verifyWebAuthnBoop(
     response.id.length === 0 ||
     response.id.length > MAX_CREDENTIAL_ID_LEN
   ) {
-    reject('That scan expired. Boop again.', 401)
+    reject('That passkey check expired. Boop again.', 401)
   }
 
   const responseId = response.id
@@ -270,7 +270,7 @@ export async function verifyWebAuthnBoop(
     .first<ChallengeRow>()
 
   if (!check) {
-    reject('That scan expired. Boop again.', 401)
+    reject('That passkey check expired. Boop again.', 401)
   }
 
   const url = new URL(c.req.url)
@@ -295,7 +295,13 @@ export async function verifyWebAuthnBoop(
     const local = c.get('local')
     const ip = clientIp(c)
     if (!local && ip) {
-      await consumeLimit(db, 'register:' + ip, REGISTER_DAILY_LIMIT)
+      await consumeLimit(
+        db,
+        'register:' + ip,
+        REGISTER_DAILY_LIMIT,
+        undefined,
+        REGISTRATION_LIMIT_MESSAGE,
+      )
     }
 
     const { credential } = result.registrationInfo
@@ -363,5 +369,5 @@ export async function verifyWebAuthnBoop(
     return key.id
   }
 
-  reject('That scan expired. Boop again.', 401)
+  reject('That passkey check expired. Boop again.', 401)
 }

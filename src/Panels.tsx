@@ -1,24 +1,38 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Round, Score } from './round'
 import { Icon, Sprite } from './Art'
 import { Inspector, License } from './Department'
 import { selectEdition } from './editions'
-import { Postage, Scope, Signal } from './Scenes'
+import { Envelope, Keepsake, letterFrom, printBlob } from './Greeting'
+import { prints } from './cardArt'
+import { Scope, Signal } from './Scenes'
 import {
+  ago,
   api,
   certificateLink,
   groupLink,
   home,
   meatDomain,
   play,
-  reflexTier,
-  seconds,
+  recordTrackedDuel,
+  recordTrackedGroup,
   type Scan,
 } from './game'
 import {
+  boopTime,
+  cardText,
+  cardMessage,
+  challengeTaunts,
+  stationery,
+  baseStyles,
+  styles,
+  noteLimit,
+  type Design,
   freshness,
   handleError,
   holidayGreetings,
   normalizeProfileUrl,
+  timeLeft,
   toys,
   type Certificate,
   type Duel,
@@ -35,7 +49,10 @@ export function Modal({ children, close }: { children: ReactNode; close: () => v
       ref={ref}
       className="panel"
       aria-labelledby="dialog-title"
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
@@ -58,24 +75,24 @@ export function Help({ demo, close }: { demo: boolean; close: () => void }) {
         <li>
           <Sprite kind="cat" />
           <div>
-            <strong>Pick a booper</strong>Tap the big cat nose, ring the bell, mash the button, slam
-            the stamp, or boop Santa in Holiday Mode.
+            <strong>Tap the cat’s nose</strong>Or pick another toy and tap it. On a keyboard, pick a
+            toy with a number key and press Space.
           </div>
         </li>
         <li>
           <Sprite kind="arcade" />
           <div>
-            <strong>Get scanned</strong>
+            <strong>Confirm on your device</strong>
             {demo
-              ? 'This local game skips the passkey. Tap to see your reflex time and specimen number.'
-              : 'Unlock a passkey with your device. Your biometrics stay on your device.'}
+              ? 'This demo skips the passkey and shows a sample score.'
+              : 'Your device uses a passkey just to confirm the tap — no account, password, or biometrics are stored. Shortest time wins!'}
           </div>
         </li>
         <li>
           <Sprite kind="stamp" />
           <div>
-            <strong>Share &amp; prove it</strong>Send a verified holiday card, launch a group chat
-            roll-call, or claim a Meat Certificate. Boop again to keep it fresh.
+            <strong>Challenge a friend or a chatbot</strong>Send a friend a link to beat your time.
+            Or copy a funny message into ChatGPT and see what it says.
           </div>
         </li>
       </ol>
@@ -83,27 +100,13 @@ export function Help({ demo, close }: { demo: boolean; close: () => void }) {
         Got it!
       </button>
       <small>
-        {demo
-          ? 'Local preview with a sample starting count. '
-          : 'A boop shows someone unlocked a passkey on a device. It can’t identify them or tell you who wrote their messages. '}
-        First-time passkey registration uses invisible Cloudflare Turnstile (
+        We use Cloudflare Turnstile to limit spam when you create a passkey.{' '}
         <a
           href="https://www.cloudflare.com/turnstile-privacy-policy/"
           target="_blank"
           rel="noopener noreferrer"
         >
-          Turnstile Privacy Addendum ↗
-        </a>
-        ).
-      </small>
-      <small>
-        Domain inspired by{' '}
-        <a
-          href="https://www.terrybisson.com/theyre-made-out-of-meat-2/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Terry Bisson’s 1991 classic ↗
+          Privacy details ↗
         </a>
       </small>
     </Modal>
@@ -112,50 +115,38 @@ export function Help({ demo, close }: { demo: boolean; close: () => void }) {
 
 export function About({
   demo,
-  onSync,
   onGuide,
   close,
 }: {
   demo: boolean
-  onSync?: () => Promise<void>
   onGuide?: () => void
   close: () => void
 }) {
-  const { busy, submit, alert } = useSubmit()
   return (
     <Modal close={close}>
       <div className="labBanner">
         <Scope lab />
-        <span>
-          Probe lab / 01
-          <br />
-          Restricted access
-        </span>
+        <span>Boop lab</span>
       </div>
       <h2 id="dialog-title">How it works</h2>
       <p>
-        Tap a toy. Your device uses a passkey to answer a one-time challenge. Your face scan,
-        fingerprint or PIN stays on your device.
+        Tap a toy and confirm with Touch ID, Face ID or your PIN. The passkey is{' '}
+        <strong>only used to confirm your tap</strong> — no account, password, email or biometrics
+        are ever stored or shared with the game.
       </p>
-      <p>One boop lets you send a postcard, race your friends or claim a Meat Certificate.</p>
-      <small>The probes can check a passkey. They can’t tell who’s behind the screen.</small>
-      {demo ? (
-        <small className="previewNote">This local preview skips the passkey check.</small>
-      ) : (
-        onSync && (
-          <>
-            {alert}
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => void submit(onSync)}
-            >
-              {busy ? 'Syncing passkey…' : 'Use synced passkey'}
-            </button>
-          </>
-        )
-      )}
+      <p>
+        Your score is the time from tap to confirmation. A lower time wins. Your first try may take
+        longer while your device creates the anonymous passkey.
+      </p>
+      <p>
+        Want to play with AI? Choose <strong>Ping an AI chatbot</strong> after your boop. Copy the
+        message into a chat to hear the bot’s excuse for losing.
+      </p>
+      <small>
+        Your private key and biometrics never leave your device. We only verify a one-time signature
+        and can’t tell who played.
+      </small>
+      {demo && <small className="previewNote">This local preview skips the passkey check.</small>}
       {onGuide && (
         <button
           type="button"
@@ -165,7 +156,7 @@ export function About({
             onGuide()
           }}
         >
-          Read the full illustrated guide →
+          Read the guide →
         </button>
       )}
       <a
@@ -220,8 +211,8 @@ export function Bot({
       <div className="bigBot">
         <Icon name="bot" />
       </div>
-      <h2 id="dialog-title">The Bot Slot</h2>
-      <p>Ah, clean, dry silicon! Welcome home. We saved you a spot next to the router.</p>
+      <h2 id="dialog-title">Hello, bot!</h2>
+      <p>We saved you a seat by the router.</p>
       {incoming ? (
         <form
           onSubmit={(e) => {
@@ -243,7 +234,7 @@ export function Bot({
             />
           </label>
           <small>
-            {note.length}/280 · This replies instead of a boop. Anyone with the link can read it.
+            {note.length}/280 · This is the only reply. Anyone with the link can read it.
           </small>
           {alert}
           <button className="primary" disabled={busy}>
@@ -265,7 +256,7 @@ export function Bot({
           }}
         >
           <label>
-            Bot designation (optional)
+            Bot name (optional)
             <input
               placeholder="Holiday Auto-Responder 3000"
               value={botName}
@@ -274,7 +265,7 @@ export function Bot({
             />
           </label>
           <label>
-            Confess in {group.title}
+            Leave a note for {group.title}
             <textarea
               rows={2}
               placeholder="Beep boop. Happy holidays from the router!"
@@ -283,10 +274,10 @@ export function Bot({
               maxLength={160}
             />
           </label>
-          <small>{note.length}/160 · Appears on the group roll-call board.</small>
+          <small>{note.length}/160 · Anyone with the link can read it.</small>
           {alert}
           <button className="primary" disabled={busy}>
-            Log bot confession
+            Send bot note
           </button>
         </form>
       ) : (
@@ -335,11 +326,10 @@ function ShareIntents({ text, url }: { text: string; url: string }) {
 function SaveCardButton({
   url,
   filename,
-  title,
 }: {
-  url: string
+  url: string | (() => Promise<Blob>)
   filename: string
-  title: string
+  title?: string
 }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
 
@@ -347,27 +337,12 @@ function SaveCardButton({
     if (state === 'busy') return
     setState('busy')
     try {
-      const res = await fetch(url)
-      if (!res.ok) throw Error('Card unavailable')
-      const blob = await res.blob()
-      const file = new File([blob], filename, { type: 'image/png' })
-      if (
-        typeof navigator.canShare === 'function' &&
-        typeof navigator.share === 'function' &&
-        navigator.canShare({ files: [file] })
-      ) {
-        try {
-          await navigator.share({ files: [file], title })
-          play('copy')
-          setState('done')
-          setTimeout(() => setState('idle'), 2400)
-          return
-        } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') {
-            setState('idle')
-            return
-          }
-        }
+      let blob: Blob
+      if (typeof url === 'function') blob = await url()
+      else {
+        const res = await fetch(url)
+        if (!res.ok) throw Error('Card unavailable')
+        blob = await res.blob()
       }
       const objectUrl = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -405,15 +380,22 @@ function SaveCardButton({
 }
 
 export function Result({
-  scan,
+  score: b,
+  demo,
+  round,
   partner,
   holiday,
 }: {
-  scan: Scan
+  demo: boolean
+  score: Score & { number: number }
+  round?: Round
   partner?: string
   holiday: boolean
 }) {
-  const b = scan.boop
+  const available = holiday ? styles : baseStyles
+  const total = available.filter((style) => round?.collected.includes(style)).length
+  const best = round?.previous
+  const record = best && b.ms < best
   const reducedMotion =
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const [shownMs, setShownMs] = useState(reducedMotion ? b.ms : 0)
@@ -439,20 +421,29 @@ export function Result({
   return (
     <>
       <div className="victory">
-        <div className="eyebrow">★ Specimen #{b.number.toLocaleString('en-US')} ★</div>
+        <div className="eyebrow">
+          Boop #{b.number.toLocaleString('en-US')}
+          {round &&
+            ' · ' +
+              (total === available.length
+                ? 'All toys collected!'
+                : total + '/' + available.length + ' toys')}
+        </div>
         <div className="prize">
           <Sprite kind={b.style} holiday={holiday} />
-          <h2 className="seal">Confirmed Meatbag</h2>
+          <h2 className="seal">{demo ? 'Demo Boop' : 'Confirmed Meatbag'}</h2>
         </div>
         <p className="reflex">
-          <b>{seconds(shownMs)}</b> Appendage reflex
+          <b>{boopTime(shownMs)}</b> {demo ? 'Sample time' : 'Time to confirm'}
         </p>
-        <div className="tier">{reflexTier(b.ms)}</div>
-        <p>
-          {partner
-            ? 'You and ' + partner + ' are made of meat.'
-            : 'Mostly water. Highly perishable.'}
-        </p>
+        <div className="tier">
+          {record
+            ? 'New best! ' + boopTime(best - b.ms) + ' faster'
+            : best
+              ? 'Your best · ' + boopTime(best)
+              : 'Can you beat your time?'}
+        </div>
+        {partner && <p>Booping with {partner}</p>}
       </div>
     </>
   )
@@ -475,23 +466,27 @@ export function Mutual({
         <div className="bigBot">
           <Icon name="bot" />
         </div>
-        <h2>{sender ? 'A bot replied!' : 'Bot note'}</h2>
+        <h2>{sender ? 'A bot note arrived!' : 'Bot note'}</h2>
         <p className="note">{duel.note}</p>
       </>
     )
   }
 
   const diff = duel.reply.ms - duel.sender.ms
-  const tie = Math.abs(diff) < 15
+  const tie = diff === 0
   const senderWon = !tie && diff > 0
   const replyWon = !tie && diff < 0
   const senderLabel = sender ? 'You' : duel.name
-  const replyLabel = me ? 'You' : 'Someone'
+  const replyLabel = me
+    ? 'You'
+    : sender
+      ? duel.replyName || duel.target || 'Challenger'
+      : duel.replyName || 'Challenger'
   const verdict = tie
-    ? 'Dead heat — identical reflexes!'
+    ? 'It’s a tie!'
     : senderWon
-      ? `${senderLabel} ${sender ? 'were' : 'was'} ${seconds(diff)} quicker!`
-      : `${replyLabel} ${me ? 'were' : 'was'} ${seconds(-diff)} quicker!`
+      ? `${senderLabel} ${sender ? 'were' : 'was'} ${boopTime(diff)} quicker!`
+      : `${replyLabel} ${me ? 'were' : 'was'} ${boopTime(-diff)} quicker!`
 
   return (
     <>
@@ -503,13 +498,13 @@ export function Mutual({
           <div className={senderWon ? 'winner' : undefined}>
             <Sprite kind={duel.sender.style} holiday={holiday} />
             <strong>{senderLabel}</strong>
-            {seconds(duel.sender.ms)}
+            {boopTime(duel.sender.ms)}
           </div>
           <span>♥</span>
           <div className={replyWon ? 'winner' : undefined}>
             <Sprite kind={duel.reply.style} holiday={holiday} />
             <strong>{replyLabel}</strong>
-            {seconds(duel.reply.ms)}
+            {boopTime(duel.reply.ms)}
           </div>
         </div>
         <div className="verdict">{verdict}</div>
@@ -569,172 +564,742 @@ export function Copy({ url, label }: { url: string; label: string }) {
   )
 }
 
-export function Waiting({ duel, holiday = false }: { duel: Duel; holiday?: boolean }) {
+export function Mail({ duel, onNext }: { duel: Duel; onNext: () => void }) {
+  const resolved = !!(duel.reply || duel.note)
+  const [opened, setOpened] = useState(resolved)
+  const ref = useRef<HTMLCanvasElement>(null)
+  const action = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (opened) action.current?.focus({ preventScroll: true })
+  }, [opened])
+  if (!duel.card) return null
+  if (!opened) return <Envelope duel={duel} open={() => setOpened(true)} />
+  return (
+    <div className="unsealed">
+      <Keepsake letter={letterFrom(duel)} printRef={ref} />
+      <button ref={action} className="primary" onClick={onNext}>
+        {resolved ? 'Back to reply' : 'Boop back →'}
+      </button>
+      <SaveCardButton
+        url={() => printBlob(ref)}
+        filename={'boop-card-' + duel.id + '.png'}
+        title={stationery[duel.card.design].title}
+      />
+    </div>
+  )
+}
+
+export function Dispatch({
+  duel,
+  another,
+  holiday,
+  copied,
+  now,
+  expired = false,
+  challengeCount = 0,
+  onPing,
+  onChallenges,
+  onNewChallenge,
+  onPlayAgain,
+}: {
+  onPing: () => void
+  duel: Duel
+  copied: boolean
+  now: number
+  expired?: boolean
+  challengeCount?: number
+  another?: () => void
+  onChallenges?: () => void
+  onNewChallenge?: () => void
+  onPlayAgain?: () => void
+  holiday: boolean
+}) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [copy, setCopy] = useState('')
+  const url = home + 'b/' + duel.id
+  const invite = duel.card
+    ? 'I made you a card! Open it here 💌'
+    : `${duel.name} booped the ${toys[duel.sender.style].object} (${boopTime(duel.sender.ms)}).${duel.greeting ? ` “${duel.greeting}”` : ''} Your turn!`
+  const message = invite + ' ' + url
+  const remaining = duel.expires ? timeLeft(duel.expires, now) : '7 days'
+  const isExpired = expired || (duel.expires !== undefined && duel.expires <= now)
+
   return (
     <>
-      <Signal kind={duel.sender.style} holiday={holiday} />
-      <h2>That’s your boop!</h2>
-      {duel.greeting && <div className="holidayRibbon">“{duel.greeting}”</div>}
-      <p>Send your link to a friend. Their reply will appear here.</p>
-      <Copy url={home + 'b/' + duel.id} label="Copy challenge link" />
+      {duel.card ? (
+        <Keepsake letter={letterFrom(duel)} printRef={ref} />
+      ) : (
+        <Signal duel={duel} holiday={holiday} expired={isExpired} />
+      )}
+      <div className="dispatchActions">
+        <h2>
+          {isExpired
+            ? duel.card
+              ? 'This card expired'
+              : 'Challenge expired'
+            : duel.card
+              ? 'Your card is ready!'
+              : 'Your link is ready!'}
+        </h2>
+        {isExpired ? (
+          <>
+            <p>Nobody booped back in time — links expire after 7 days.</p>
+            {onNewChallenge ? (
+              <button type="button" className="primary" onClick={onNewChallenge}>
+                Create a new challenge
+              </button>
+            ) : (
+              onPlayAgain && (
+                <button type="button" className="primary" onClick={onPlayAgain}>
+                  Boop again
+                </button>
+              )
+            )}
+            <div className="dispatchFooter">
+              {challengeCount > 0 && onChallenges && (
+                <button type="button" className="textLink" onClick={onChallenges}>
+                  My challenges ({challengeCount})
+                </button>
+              )}
+              {onPlayAgain && onNewChallenge && (
+                <button type="button" className="textLink" onClick={onPlayAgain}>
+                  Boop again
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <p>
+              {duel.card
+                ? 'Send the link to one friend.'
+                : 'Send the link to a friend or a chatbot.'}{' '}
+              One reply · {remaining}.
+            </p>
+            <Copy
+              url={url}
+              label={
+                copied ? 'Link copied!' : duel.card ? 'Copy card link' : 'Copy challenge link'
+              }
+            />
+            <div className="shareBundle">
+              <ShareIntents text={invite} url={url} />
+              <button
+                type="button"
+                className="textLink"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(message)
+                    play('copy')
+                    setCopy('done')
+                    setTimeout(() => setCopy(''), 2400)
+                  } catch {
+                    setCopy('manual')
+                  }
+                }}
+              >
+                {copy === 'done' ? 'Invite copied!' : 'Copy invite message'}
+              </button>
+            </div>
+            {copy === 'manual' && (
+              <textarea
+                aria-label="Invite message"
+                value={message}
+                readOnly
+                onFocus={(e) => e.target.select()}
+              />
+            )}
+            <div className={duel.card ? 'dispatchSingle' : 'dispatchSecondary'}>
+              {!duel.card && (
+                <button className="secondary" type="button" onClick={onPing}>
+                  Ping an AI chatbot with this link
+                </button>
+              )}
+              <SaveCardButton
+                url={duel.card ? () => printBlob(ref) : '/api/og/duel/' + duel.id + '.png'}
+                filename={'boop-card-' + duel.id + '.png'}
+                title={duel.card ? stationery[duel.card.design].title : invite}
+              />
+            </div>
+            <small className="liveNote">
+              <i className="live" />
+              Waiting for a reply… Safe to leave — check back anytime.
+            </small>
+            <div className="dispatchFooter">
+              {challengeCount > 0 && onChallenges && (
+                <button type="button" className="textLink" onClick={onChallenges}>
+                  My challenges ({challengeCount})
+                </button>
+              )}
+              {onPlayAgain && (
+                <button type="button" className="textLink" onClick={onPlayAgain}>
+                  Boop again
+                </button>
+              )}
+              {another && (
+                <button type="button" className="textLink" onClick={another}>
+                  {duel.card ? 'Write a new card →' : 'Send a greeting card →'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
     </>
+  )
+}
+
+export function Challenges({
+  sent,
+  received,
+  groups,
+  seen,
+  now,
+  holiday,
+  loading,
+  hasSession,
+  onOpen,
+  onOpenGroup,
+  onCancel,
+  onRefresh,
+  onNewChallenge,
+  onPlayAgain,
+}: {
+  sent: Duel[]
+  received: Duel[]
+  groups: GroupRollCall[]
+  seen: Set<string>
+  now: number
+  holiday: boolean
+  loading: boolean
+  hasSession: boolean
+  onOpen: (duel: Duel, role: 'sent' | 'received') => void
+  onOpenGroup: (group: GroupRollCall) => void
+  onCancel: (id: string) => Promise<void>
+  onRefresh: () => void
+  onNewChallenge?: () => void
+  onPlayAgain: () => void
+}) {
+  const [filter, setFilter] = useState<'all' | 'replied' | 'waiting' | 'races'>('all')
+  const [copiedId, setCopiedId] = useState('')
+  const [cancelingId, setCancelingId] = useState('')
+  const [cancelError, setCancelError] = useState('')
+
+  type Entry = { duel: Duel; role: 'sent' | 'received'; activityAt: number }
+  const merged = new Map<string, Entry>()
+  for (const duel of sent) {
+    const activityAt = duel.reply?.time ?? duel.createdAt ?? duel.sender.time
+    merged.set(duel.id, { duel, role: 'sent', activityAt })
+  }
+  for (const duel of received) {
+    if (merged.has(duel.id)) continue
+    const activityAt = duel.reply?.time ?? duel.createdAt ?? duel.sender.time
+    merged.set(duel.id, { duel, role: 'received', activityAt })
+  }
+  const items = [...merged.values()].sort((a, b) => b.activityAt - a.activityAt)
+  const activeGroups = groups.filter((g) => g.expiresAt > now)
+
+  let wins = 0
+  let losses = 0
+  let ties = 0
+  let bots = 0
+  let waitingCount = 0
+
+  for (const { duel, role } of items) {
+    if (duel.reply) {
+      const myMs = role === 'sent' ? duel.sender.ms : duel.reply.ms
+      const theirMs = role === 'sent' ? duel.reply.ms : duel.sender.ms
+      if (myMs < theirMs) wins++
+      else if (myMs > theirMs) losses++
+      else ties++
+    } else if (duel.note) {
+      bots++
+    } else {
+      waitingCount++
+    }
+  }
+
+  const repliedCount = items.length - waitingCount
+  const totalCount = items.length + activeGroups.length
+  const visibleDuels =
+    filter === 'races'
+      ? []
+      : items.filter(({ duel }) => {
+          const isReplied = !!(duel.reply || duel.note)
+          if (filter === 'replied') return isReplied
+          if (filter === 'waiting') return !isReplied
+          return true
+        })
+  const showGroups = filter === 'all' || filter === 'races'
+
+  async function copyUrl(id: string, path: 'b/' | 'g/') {
+    try {
+      await navigator.clipboard.writeText(home + path + id)
+      play('copy')
+      setCopiedId(id)
+      setTimeout(() => setCopiedId((prev) => (prev === id ? '' : prev)), 2000)
+    } catch {
+      /* User can open the item to copy manually. */
+    }
+  }
+
+  async function cancelDuel(id: string) {
+    if (cancelingId) return
+    setCancelError('')
+    setCancelingId(id)
+    try {
+      await onCancel(id)
+    } catch (e) {
+      setCancelError((e as Error).message)
+    } finally {
+      setCancelingId('')
+    }
+  }
+
+  const showTabs =
+    (repliedCount > 0 && waitingCount > 0) || (items.length > 0 && activeGroups.length > 0)
+
+  return (
+    <div className="challengesBoard">
+      <div className="challengesHead">
+        <div>
+          <div className="eyebrow">Last 7 days · Auto-clears on expiry</div>
+          <h2>My Challenges</h2>
+        </div>
+        <button type="button" className="refreshPill" disabled={loading} onClick={onRefresh}>
+          {loading ? 'Checking…' : 'Refresh'}
+        </button>
+      </div>
+
+      {totalCount > 0 && (
+        <div className="challengeStats" aria-label="Challenge record">
+          <div className="statBox win">
+            <strong>{wins}</strong>
+            <span>Won</span>
+          </div>
+          <div className="statBox loss">
+            <strong>{losses}</strong>
+            <span>Lost</span>
+          </div>
+          {ties > 0 && (
+            <div className="statBox tie">
+              <strong>{ties}</strong>
+              <span>Tied</span>
+            </div>
+          )}
+          <div className="statBox wait">
+            <strong>{waitingCount}</strong>
+            <span>Waiting</span>
+          </div>
+          {bots > 0 && (
+            <div className="statBox bot">
+              <strong>{bots}</strong>
+              <span>Bots</span>
+            </div>
+          )}
+          {activeGroups.length > 0 && (
+            <div className="statBox race">
+              <strong>{activeGroups.length}</strong>
+              <span>{activeGroups.length === 1 ? 'Race' : 'Races'}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {showTabs && (
+        <div className="chips challengeTabs" role="group" aria-label="Filter challenges">
+          {(
+            [
+              ['all', `All (${totalCount})`],
+              ...(repliedCount > 0 ? ([['replied', `Replied (${repliedCount})`]] as const) : []),
+              ...(waitingCount > 0 ? ([['waiting', `Waiting (${waitingCount})`]] as const) : []),
+              ...(activeGroups.length > 0
+                ? ([['races', `Races (${activeGroups.length})`]] as const)
+                : []),
+            ] as readonly (readonly ['all' | 'replied' | 'waiting' | 'races', string])[]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={filter === key ? 'chip active' : 'chip'}
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {cancelError && <p role="alert">{cancelError}</p>}
+
+      {totalCount === 0 ? (
+        <div className="emptyChallenges">
+          <p>No active challenges yet. Boop a toy and dare a friend or an AI chatbot!</p>
+        </div>
+      ) : (
+        <ul className="challengeList">
+          {visibleDuels.map(({ duel, role }) => {
+            const resolved = !!(duel.reply || duel.note)
+            const unseen = resolved && role === 'sent' && !seen.has(duel.id)
+            const isAiTarget = duel.target === 'AI Chatbot'
+            const opponent =
+              role === 'sent'
+                ? duel.replyName ||
+                  duel.target ||
+                  duel.card?.to ||
+                  (duel.reply ? 'Challenger' : 'Anyone')
+                : duel.name
+
+            let badgeLabel = 'Waiting'
+            let badgeKind = 'wait'
+            let detail = `Beat ${boopTime(duel.sender.ms)} · ${duel.expires ? timeLeft(duel.expires, now) : '7 days'}`
+
+            if (duel.reply) {
+              const myMs = role === 'sent' ? duel.sender.ms : duel.reply.ms
+              const theirMs = role === 'sent' ? duel.reply.ms : duel.sender.ms
+              if (myMs < theirMs) {
+                badgeLabel = 'Won'
+                badgeKind = 'win'
+              } else if (myMs > theirMs) {
+                badgeLabel = 'Lost'
+                badgeKind = 'loss'
+              } else {
+                badgeLabel = 'Tie'
+                badgeKind = 'tie'
+              }
+              detail = `${boopTime(myMs)} vs ${boopTime(theirMs)} · ${ago(duel.reply.time, now)}`
+            } else if (duel.note) {
+              badgeLabel = 'Bot'
+              badgeKind = 'bot'
+              detail = `“${duel.note.slice(0, 64)}${duel.note.length > 64 ? '…' : ''}”`
+            }
+
+            return (
+              <li key={duel.id} className={'challengeRow ' + badgeKind + (unseen ? ' unseen' : '')}>
+                <button
+                  type="button"
+                  className="challengeMain"
+                  onClick={() => onOpen(duel, role)}
+                >
+                  <span className="rowIcons" aria-hidden="true">
+                    {duel.note || (!duel.reply && isAiTarget) ? (
+                      <span className="rowBotIcon">
+                        <Icon name="bot" />
+                      </span>
+                    ) : duel.reply ? (
+                      <>
+                        <Sprite kind={duel.sender.style} holiday={holiday} />
+                        <Sprite kind={duel.reply.style} holiday={holiday} />
+                      </>
+                    ) : (
+                      <Sprite kind={duel.sender.style} holiday={holiday} />
+                    )}
+                  </span>
+                  <span className="rowMeta">
+                    <strong>
+                      {role === 'sent' ? `vs ${opponent}` : `from ${opponent}`}
+                      {duel.card && <em className="miniKind">Card</em>}
+                      {isAiTarget && !duel.note && <em className="miniKind ai">AI</em>}
+                      {unseen && <em className="newBadge">New</em>}
+                    </strong>
+                    <span className="rowDetail">{detail}</span>
+                    {!duel.card && duel.greeting && !duel.note && (
+                      <span className="rowQuote">“{duel.greeting}”</span>
+                    )}
+                  </span>
+                  <span className={'outcomeBadge ' + badgeKind}>{badgeLabel}</span>
+                </button>
+                {!resolved && role === 'sent' && (
+                  <div className="rowControls">
+                    <button
+                      type="button"
+                      className="rowCopy"
+                      aria-label={`Copy link for ${opponent}`}
+                      onClick={() => void copyUrl(duel.id, 'b/')}
+                    >
+                      {copiedId === duel.id ? 'Copied!' : 'Copy'}
+                    </button>
+                    {hasSession && (
+                      <button
+                        type="button"
+                        className="rowCancel"
+                        aria-label={`Cancel challenge for ${opponent}`}
+                        disabled={cancelingId === duel.id}
+                        onClick={() => void cancelDuel(duel.id)}
+                      >
+                        {cancelingId === duel.id ? '…' : '✕'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+          {showGroups &&
+            activeGroups.map((g) => {
+              const humans = g.entries.filter((e) => e.kind === 'boop')
+              const entryTime = Number(localStorage.getItem('entry:' + g.id))
+              const rank = humans.findIndex((entry) => entry.time === entryTime)
+              const fastest = humans[0]
+              return (
+                <li key={'group:' + g.id} className="challengeRow race">
+                  <button
+                    type="button"
+                    className="challengeMain"
+                    onClick={() => onOpenGroup(g)}
+                  >
+                    <span className="rowIcons" aria-hidden="true">
+                      <Sprite kind={g.style} holiday={holiday} />
+                    </span>
+                    <span className="rowMeta">
+                      <strong>
+                        {g.title}
+                        <em className="miniKind race">Race</em>
+                      </strong>
+                      <span className="rowDetail">
+                        {humans.length} {humans.length === 1 ? 'player' : 'players'}
+                        {rank >= 0 ? ` · You’re #${rank + 1}` : ''}
+                        {fastest ? ` · Best ${boopTime(fastest.ms)}` : ''} ·{' '}
+                        {timeLeft(g.expiresAt, now)}
+                      </span>
+                    </span>
+                    <span className="outcomeBadge race">{g.entries.length}/25</span>
+                  </button>
+                  <div className="rowControls">
+                    <button
+                      type="button"
+                      className="rowCopy"
+                      aria-label={`Copy race link for ${g.title}`}
+                      onClick={() => void copyUrl(g.id, 'g/')}
+                    >
+                      {copiedId === g.id ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+        </ul>
+      )}
+
+      <div className="challengesActions">
+        {onNewChallenge ? (
+          <button type="button" className="primary" onClick={onNewChallenge}>
+            New challenge
+          </button>
+        ) : (
+          <button type="button" className="primary" onClick={onPlayAgain}>
+            Boop to challenge someone
+          </button>
+        )}
+        {onNewChallenge && (
+          <button type="button" className="secondary" onClick={onPlayAgain}>
+            Boop again
+          </button>
+        )}
+      </div>
+
+      {!hasSession && totalCount > 0 && (
+        <small>
+          Showing challenges from this browser. Boop again to sync all devices on your passkey.
+        </small>
+      )}
+    </div>
   )
 }
 
 export function Share({
   scan,
-  sent,
-  holiday = false,
+  holiday,
   onSent,
+  quick,
+  defaultTarget = '',
 }: {
   scan: Scan
-  sent?: Duel
-  holiday?: boolean
+  quick: boolean
+  holiday: boolean
+  defaultTarget?: string
   onSent: (duel: Duel) => void
 }) {
-  const [name, write] = useState(() => localStorage.getItem('booperName') || scan.cert?.handle || '')
-  const [greeting, writeGreeting] = useState('')
-  const [copied, set] = useState(false)
-  const [copiedBlurb, setCopiedBlurb] = useState(false)
+  const [name, write] = useState(
+    () => localStorage.getItem('booperName') || scan.cert?.handle || '',
+  )
+  const [to, address] = useState(defaultTarget)
+  const [design, pick] = useState<Design>(holiday ? 'snow' : 'sky')
+  const [note, writeNote] = useState<string | null>(null)
   const { busy, submit, alert } = useSubmit()
-
-  function inviteBlurb(duel: Duel) {
-    const subject = duel.name === 'Someone' ? 'I' : duel.name
-    const wish = duel.greeting ? `“${duel.greeting}” — ` : ''
-    return `${wish}${subject} booped the ${toys[duel.sender.style].object} (${seconds(duel.sender.ms)}). Your turn:`
+  const greeting = note ?? stationery[design].wish
+  const message = useRef<HTMLTextAreaElement>(null)
+  const letter = {
+    design,
+    to: cardText(to, 28),
+    name: name.replace(/[<>"&\u0000-\u001F\u007F]/g, '').trim() || 'Someone',
+    greeting: cardMessage(greeting) || stationery[design].wish,
   }
-
-  async function copyInvite(duel: Duel) {
-    const invite = `${inviteBlurb(duel)} ${home}b/${duel.id}`
-    try {
-      await navigator.clipboard.writeText(invite)
-      play('copy')
-      setCopiedBlurb(true)
-      setTimeout(() => setCopiedBlurb(false), 2400)
-    } catch {
-      /* Link input below still supports manual copy. */
-    }
-  }
-
-  return (
-    <>
-      {sent ? (
-        <>
-          <Signal kind={sent.sender.style} holiday={holiday} />
-          <h2>That’s your boop!</h2>
-          {sent.greeting && <div className="holidayRibbon">“{sent.greeting}”</div>}
-          <p>
-            <i className="live" />
-            Waiting for a boop back…
-          </p>
-          <Copy
-            url={home + 'b/' + sent.id}
-            label={copied ? 'Copied! Copy again' : 'Copy challenge link'}
-          />
-          <button type="button" className="secondary" onClick={() => void copyInvite(sent)}>
-            {copiedBlurb ? 'Invite copied!' : 'Copy invite message'}
-          </button>
-          <SaveCardButton
-            url={
-              '/api/og/duel/' +
-              encodeURIComponent(sent.id) +
-              '.png?g=' +
-              (sent.greeting ? '1' : '0')
+  function create() {
+    void submit(async () => {
+      const trimmed = name.trim()
+      if (trimmed) localStorage.setItem('booperName', trimmed)
+      else localStorage.removeItem('booperName')
+      const data = await api<Duel>(
+        'duel',
+        quick
+          ? {
+              name: trimmed,
+              target: to.trim() || undefined,
+              greeting: note || undefined,
             }
-            filename={'boop-card-' + sent.id + '.png'}
-            title={sent.greeting || `${sent.name} booped. Your turn!`}
-          />
-          <ShareIntents text={inviteBlurb(sent)} url={home + 'b/' + sent.id} />
-          <small>
-            Send this link to a friend. The first reply wins the slot. Link expires in 7 days.
-          </small>
-        </>
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            void submit(async () => {
-              const trimmed = name.trim()
-              if (trimmed) localStorage.setItem('booperName', trimmed)
-              else localStorage.removeItem('booperName')
-              const data = await api<Duel>(
-                'duel',
-                { name: trimmed, greeting: greeting.trim() || undefined },
-                scan.token,
-              )
-              localStorage.setItem('sent:' + data.id, String(Date.now() + 604800000))
-              onSent(data)
-              try {
-                await navigator.clipboard.writeText(home + 'b/' + data.id)
-                play('copy')
-                set(true)
-                setTimeout(() => set(false), 2400)
-              } catch {
-                /* Copy also has manual selection. */
-              }
-            })
-          }}
-        >
-          <div className="mailHead">
-            <div className="typeLabel">✈ Interstellar post</div>
-            <h2>{holiday ? 'Holiday Boop Card' : 'I booped. Your turn!'}</h2>
-            <Postage kind={scan.boop.style} holiday={holiday} />
-          </div>
-          <div className="postSketch" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <span>★</span>
-          </div>
+          : { ...letter, name: trimmed },
+        scan.token,
+      )
+      recordTrackedDuel(data, 'sent')
+      play('win')
+      onSent(data)
+    })
+  }
+  if (quick)
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          create()
+        }}
+      >
+        <h2>Challenge a friend</h2>
+        <p>Can they beat {boopTime(scan.boop.ms)}?</p>
+        <div className="addresses">
           <label>
             First name (optional)
             <input
-              value={name}
-              onChange={(e) => write(e.target.value)}
               maxLength={28}
               placeholder="Someone"
               autoComplete="given-name"
+              value={name}
+              onChange={(e) => write(e.target.value)}
             />
           </label>
           <label>
-            Postcard message (optional)
-            <textarea
-              rows={2}
-              value={greeting}
-              onChange={(e) => writeGreeting(e.target.value)}
-              maxLength={80}
-              placeholder={
-                holiday ? 'Merry Christmas — 100% human!' : 'Bet you can’t beat my time!'
-              }
+            Who’s it for? (optional)
+            <input
+              maxLength={28}
+              placeholder="A friend"
+              value={to}
+              onChange={(e) => address(e.target.value)}
             />
           </label>
-          <div className="chips" role="group" aria-label="Seasonal greeting presets">
-            {(holiday
-              ? holidayGreetings
-              : [
-                  'Your move, human!',
-                  'Boop back if you’re still made of meat.',
-                  'Thinking of you. And your reflexes.',
-                ]
-            ).map((preset) => (
-              <button
-                type="button"
-                key={preset}
-                className={greeting === preset ? 'chip active' : 'chip'}
-                onClick={() => writeGreeting(greeting === preset ? '' : preset)}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>
-          {alert}
-          <button className="primary" disabled={busy}>
-            {busy ? 'Creating link…' : 'Create & copy link'}
+        </div>
+        <label>
+          Challenge (optional)
+          <input
+            maxLength={80}
+            value={note ?? ''}
+            placeholder="Bet you can’t beat my time!"
+            onChange={(e) => writeNote(e.target.value)}
+          />
+        </label>
+        <div className="chips" role="group" aria-label="Quick dares">
+          {challengeTaunts.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className={note === preset ? 'chip active' : 'chip'}
+              onClick={() => {
+                writeNote(note === preset ? '' : preset)
+                play('select')
+              }}
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+        {alert}
+        <button className="primary" disabled={busy}>
+          {busy ? 'Creating link…' : 'Create & copy link'}
+        </button>
+        <small>Anyone with the link can see your name, message and time. One reply · 7 days.</small>
+      </form>
+    )
+  return (
+    <form
+      className="writingDesk"
+      onSubmit={(e) => {
+        e.preventDefault()
+        create()
+      }}
+    >
+      <Keepsake letter={letter} />
+      <div className="writingTools">
+        <div className="typeLabel">★ Interstellar post ★</div>
+        <h2>Make a card</h2>
+        <div className="prints" role="group" aria-label="Choose stationery">
+          {prints.map((print) => (
+            <button
+              type="button"
+              key={print.design}
+              aria-pressed={design === print.design}
+              onClick={() => {
+                pick(print.design)
+                play('select')
+              }}
+            >
+              <img alt="" src={print.src} />
+              {print.label}
+            </button>
+          ))}
+        </div>
+        <div className="addresses">
+          <label>
+            To
+            <input
+              maxLength={28}
+              placeholder="A friend"
+              value={to}
+              onChange={(e) => address(e.target.value)}
+            />
+          </label>
+          <label>
+            From
+            <input
+              maxLength={28}
+              placeholder="Someone"
+              autoComplete="given-name"
+              value={name}
+              onChange={(e) => write(e.target.value)}
+            />
+          </label>
+        </div>
+        <label>
+          Your message
+          <textarea
+            ref={message}
+            rows={3}
+            maxLength={noteLimit}
+            value={greeting}
+            placeholder={stationery[design].wish}
+            onChange={(e) => writeNote(e.target.value)}
+          />
+        </label>
+        <div className="messageTools">
+          <button
+            type="button"
+            onClick={() => {
+              writeNote(note === null ? '' : null)
+              message.current?.focus()
+            }}
+          >
+            {note === null ? 'Write my own' : 'Use suggested message'}
           </button>
-          <small>Anyone with the link can see your name, note and reflex time.</small>
-        </form>
-      )}
-    </>
+          <span>
+            {greeting.length}/{noteLimit}
+          </span>
+        </div>
+        {alert}
+        <button className="primary" disabled={busy}>
+          {busy ? 'Sealing…' : 'Seal & copy link'}
+        </button>
+        <small>Anyone with the link can see the card and your time. One reply · 7 days.</small>
+      </div>
+    </form>
   )
 }
 
@@ -750,10 +1315,8 @@ export function GroupCreate({
   const [name, writeName] = useState(
     () => localStorage.getItem('booperName') || scan.cert?.handle || '',
   )
-  const [title, writeTitle] = useState(holiday ? 'Holiday Group Roll-Call' : 'Group Chat Roll-Call')
-  const [greeting, writeGreeting] = useState(
-    holiday ? 'Prove you’re still made of meat before 2027!' : '',
-  )
+  const [title, writeTitle] = useState(holiday ? 'Holiday race' : 'Group race')
+  const [greeting, writeGreeting] = useState(holiday ? 'Can you beat my boop before 2027?' : '')
   const { busy, submit, alert } = useSubmit()
 
   return (
@@ -772,17 +1335,17 @@ export function GroupCreate({
             },
             scan.token,
           )
-          localStorage.setItem('group:' + group.id, String(Date.now() + 604800000))
+          recordTrackedGroup(group)
           onCreated(group)
         })
       }}
     >
       <div className="station">
         <Scope />
-        <div className="typeLabel">Mission control / SETUP</div>
-        <h2>Group Chat Roll-Call</h2>
+        <div className="typeLabel">Invite your friends</div>
+        <h2>Group race</h2>
       </div>
-      <p>Drop one link in WhatsApp, iMessage, Slack or Discord — up to 25 people race live!</p>
+      <p>Share one link in your group chat. The fastest time wins!</p>
       <label>
         Your name (optional)
         <input
@@ -793,17 +1356,17 @@ export function GroupCreate({
         />
       </label>
       <label>
-        Roll-call title
+        Race name
         <input
           value={title}
           onChange={(e) => writeTitle(e.target.value)}
           maxLength={48}
-          placeholder="Family Holiday Roll-Call"
+          placeholder="Family race"
           required
         />
       </label>
       <label>
-        Message or dare (optional)
+        Message (optional)
         <input
           value={greeting}
           onChange={(e) => writeGreeting(e.target.value)}
@@ -811,7 +1374,7 @@ export function GroupCreate({
           placeholder={holiday ? "Happy 2027 — tap Santa's nose!" : 'Race you to the top!'}
         />
       </label>
-      <div className="chips" role="group" aria-label="Roll-call presets">
+      <div className="chips" role="group" aria-label="Suggested messages">
         {(holiday
           ? holidayGreetings.slice(0, 3)
           : ['Fastest finger wins!', 'Calling all humans!', 'Last one buys lunch.']
@@ -828,9 +1391,9 @@ export function GroupCreate({
       </div>
       {alert}
       <button className="primary" disabled={busy}>
-        {busy ? 'Opening roll-call…' : 'Create group roll-call'}
+        {busy ? 'Creating race…' : 'Create group race'}
       </button>
-      <small>Live leaderboard · Up to 25 humans or bots · Lasts 7 days.</small>
+      <small>Up to 25 players or bots. Anyone with the link can see the scores for 7 days.</small>
     </form>
   )
 }
@@ -839,20 +1402,33 @@ export function GroupBoard({
   group,
   joined,
   holiday = false,
+  expired = false,
+  now = Date.now(),
+  challengeCount = 0,
   onJoin,
   onBotConfess,
+  onNewRace,
+  onChallenges,
 }: {
   group: GroupRollCall
   joined: boolean
   holiday?: boolean
+  expired?: boolean
+  now?: number
+  challengeCount?: number
   onJoin: () => void
   onBotConfess: () => void
+  onNewRace?: () => void
+  onChallenges?: () => void
 }) {
   const humans = group.entries.filter((e) => e.kind === 'boop')
   const bots = group.entries.filter((e) => e.kind === 'bot')
   const url = groupLink(group.id)
-  const shareText = `${group.title}: ${humans.length} real ${humans.length === 1 ? 'human' : 'humans'} checked in so far — prove you’re not a bot:`
+  const shareText = `${group.title} · ${humans.length} checked in. Race us or leave a bot note!`
+  const entryTime = Number(localStorage.getItem('entry:' + group.id))
+  const rank = joined ? humans.findIndex((entry) => entry.time === entryTime) : -1
   const medals = ['🥇', '🥈', '🥉']
+  const isExpired = expired || group.expiresAt <= now
 
   return (
     <>
@@ -860,19 +1436,30 @@ export function GroupBoard({
         <div className="station">
           <Scope />
           <div className="eyebrow">
-            <i className="live" /> Live Roll-Call · {humans.length}{' '}
-            {humans.length === 1 ? 'human' : 'humans'}
+            {!isExpired && <i className="live" />}
+            {isExpired ? 'Race ended · ' : 'Live scores · '}
+            {humans.length} {humans.length === 1 ? 'player' : 'players'}
             {bots.length > 0 ? ` · ${bots.length} ${bots.length === 1 ? 'bot' : 'bots'}` : ''}
           </div>
           <h2>{group.title}</h2>
         </div>
-        <div className="slots" aria-label={group.entries.length + ' of 25 signals detected'}>
+        <div className="slots" aria-label={group.entries.length + ' of 25 spots taken'}>
           {Array.from({ length: 25 }, (_, i) => (
             <i key={i} className={group.entries[i]?.kind} />
           ))}
         </div>
         {group.greeting && <div className="holidayRibbon">“{group.greeting}”</div>}
 
+        {rank >= 0 && (
+          <p className="myRank" aria-live="polite">
+            You’re #{rank + 1} of {humans.length}
+          </p>
+        )}
+        {isExpired ? (
+          <p>This group race expired after 7 days.</p>
+        ) : (
+          group.entries.length >= 25 && <p>All 25 slots are taken. Watch the results here.</p>
+        )}
         <ol className="leaderboard">
           {humans.map((entry, idx) => (
             <li key={entry.name + entry.time + idx} className={idx === 0 ? 'leader' : undefined}>
@@ -880,15 +1467,18 @@ export function GroupBoard({
               <span className="miniCell">
                 <Sprite kind={entry.style} holiday={holiday} />
               </span>
-              <strong>{entry.name}</strong>
-              <span className="timePill">{seconds(entry.ms)}</span>
+              <strong>
+                {entry.name}
+                {rank === idx ? ' (you)' : ''}
+              </strong>
+              <span className="timePill">{boopTime(entry.ms)}</span>
             </li>
           ))}
         </ol>
 
         {bots.length > 0 && (
           <div className="botWall">
-            <div className="botWallTitle">Confessed Bots ({bots.length})</div>
+            <div className="botWallTitle">Bot notes ({bots.length})</div>
             {bots.map((bot, idx) => (
               <p key={bot.name + bot.time + idx} className="botLine">
                 <b>{bot.name}:</b> “{bot.note || 'Beep boop.'}”
@@ -898,42 +1488,57 @@ export function GroupBoard({
         )}
       </div>
       <div className="transmit">
-        <div className="typeLabel">Mission control / Comms</div>
-        {!joined && group.entries.length < 25 && (
+        <div className="typeLabel">{isExpired ? 'Race expired' : 'Share this race'}</div>
+        {isExpired ? (
           <>
-            <button type="button" className="primary" onClick={onJoin}>
-              Boop to join this roll-call!
-            </button>
-            <button type="button" className="textLink" onClick={onBotConfess}>
-              I’m a bot, honestly
-            </button>
+            {onNewRace && (
+              <button type="button" className="primary" onClick={onNewRace}>
+                Start a new race
+              </button>
+            )}
+            {challengeCount > 0 && onChallenges && (
+              <button type="button" className="textLink" onClick={onChallenges}>
+                My challenges ({challengeCount})
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            {!joined && group.entries.length < 25 && (
+              <>
+                <button type="button" className="primary" onClick={onJoin}>
+                  Join the race
+                </button>
+                <button type="button" className="textLink" onClick={onBotConfess}>
+                  I’m a bot, honestly
+                </button>
+              </>
+            )}
+
+            <Copy url={url} label="Copy race link" />
+            <ShareIntents text={shareText} url={url} />
+            <SaveCardButton
+              url={'/api/og/group/' + encodeURIComponent(group.id) + '.png?n=' + group.entries.length}
+              filename={'race-' + group.id + '.png'}
+              title={group.title + " · Bots Can't Boop"}
+            />
+            <small>
+              Updates live as friends boop · {group.entries.length}/25 slots ·{' '}
+              {timeLeft(group.expiresAt, now)}
+            </small>
+            {challengeCount > 0 && onChallenges && (
+              <button type="button" className="textLink" onClick={onChallenges}>
+                My challenges ({challengeCount})
+              </button>
+            )}
           </>
         )}
-
-        <Copy url={url} label="Copy roll-call link" />
-        <ShareIntents text={shareText} url={url} />
-        <SaveCardButton
-          url={'/api/og/group/' + encodeURIComponent(group.id) + '.png?n=' + group.entries.length}
-          filename={'roll-call-' + group.id + '.png'}
-          title={group.title + " · Bots Can't Boop"}
-        />
-        <small>Updates live as friends boop · {group.entries.length}/25 slots used.</small>
       </div>
     </>
   )
 }
 
-export function Claim({
-  scan,
-  demo,
-  onSync,
-  claimed,
-}: {
-  scan: Scan
-  demo?: boolean
-  onSync?: () => Promise<void>
-  claimed: (c: Certificate) => void
-}) {
+export function Claim({ scan, claimed }: { scan: Scan; claimed: (c: Certificate) => void }) {
   const [handle, write] = useState('')
   const { busy, submit, alert } = useSubmit()
   return (
@@ -951,7 +1556,7 @@ export function Claim({
       <Inspector />
       <h2>Claim your Meat Certificate</h2>
       <label>
-        Public handle
+        Public name
         <input
           placeholder="your-name"
           autoCapitalize="none"
@@ -969,17 +1574,7 @@ export function Claim({
       <button className="primary" disabled={busy}>
         Stamp my certificate
       </button>
-      {!demo && onSync && (
-        <button
-          type="button"
-          className="textLink"
-          disabled={busy}
-          onClick={() => void submit(onSync)}
-        >
-          Already claimed on another device? Use synced passkey
-        </button>
-      )}
-      <small>One public handle per booper. Choose carefully!</small>
+      <small>You get one public name per passkey. You can’t change it later.</small>
     </form>
   )
 }
@@ -1056,7 +1651,7 @@ export function Trophy({
         }}
       />
       <div className="recordActions">
-        <div className="typeLabel">{scan ? 'Issue & share' : 'Public record'}</div>
+        <div className="typeLabel">{scan ? 'Share your certificate' : 'Public record'}</div>
         {scan ? (
           <>
             <Copy url={url} label="Copy certificate link" />
@@ -1079,11 +1674,11 @@ export function Trophy({
             </a>
             <details className="advancedDrawer">
               <summary>
-                <span>Advanced: Bluesky &amp; rel=&quot;me&quot; profile</span>
+                <span>Add Bluesky or a profile link</span>
                 {(saved || savedProfile) && (
                   <span className="statusPills">
                     {saved && <em className="statusPill">Bluesky ✓</em>}
-                    {savedProfile && <em className="statusPill">rel=&quot;me&quot; ✓</em>}
+                    {savedProfile && <em className="statusPill">Profile ✓</em>}
                   </span>
                 )}
               </summary>
@@ -1140,7 +1735,7 @@ export function Trophy({
                 }}
               >
                 <label>
-                  Any profile URL (rel=&quot;me&quot;)
+                  Profile link
                   <input
                     type="url"
                     placeholder="https://x.com/you or any https:// link"
@@ -1156,11 +1751,7 @@ export function Trophy({
                 >
                   {!profile && savedProfile ? 'Remove profile' : 'Save profile'}
                 </button>
-                <small>
-                  Optional 1-to-1 link to any public profile (LinkedIn, X, GitHub, Gravatar,
-                  Mastodon, or your website). Publishes <code>rel=&quot;me&quot;</code> so this
-                  certificate can’t vouch for unrelated accounts.
-                </small>
+                <small>Anyone can see this link. We don’t check who owns the profile.</small>
               </form>
             </details>
           </>

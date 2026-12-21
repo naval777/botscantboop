@@ -1,7 +1,14 @@
 import { type CSSProperties, useState } from 'react'
 import { availableEditions, editions, mascot, serial, type Edition } from './editions'
-import { certificateLink, home, registry, freshnessCountdown, seconds, ago } from './game'
-import { formatProfileUrl, freshness, grades, handleError, type Certificate } from './shared'
+import { certificateLink, home, registry, freshnessCountdown, ago } from './game'
+import {
+  boopTime,
+  formatProfileUrl,
+  freshness,
+  grades,
+  handleError,
+  type Certificate,
+} from './shared'
 
 export function Inspector({ edition = 'prime' }: { edition?: Edition }) {
   return (
@@ -48,10 +55,7 @@ export function Registry() {
           <br />
           of <em>meat?</em>
         </h1>
-        <p>
-          Enter a public handle to inspect a Meat Certificate, check its freshness and find out who
-          needs another boop.
-        </p>
+        <p>Enter a player’s public name to see their certificate and when they last booped.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -62,7 +66,7 @@ export function Registry() {
           }}
         >
           <label>
-            Public handle
+            Public name
             <input
               required
               autoCapitalize="none"
@@ -132,7 +136,7 @@ export function License({
               {cert.totalBoops ?? 1} {cert.totalBoops && cert.totalBoops > 1 ? 'boops' : 'boop'}
             </b>
             <span>
-              {cert.bestReflexMs != null ? 'Best ' + seconds(cert.bestReflexMs) : 'On file'}
+              {cert.bestReflexMs != null ? 'Best ' + boopTime(cert.bestReflexMs) : 'On file'}
             </span>
           </div>
           <i aria-hidden="true" />

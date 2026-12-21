@@ -761,3 +761,196 @@ it('keeps artwork separate from freshness and restricts holiday artwork to seaso
   const images = availableEditions(cert).map(key=>Buffer.from(renderCertificateOgPng(cert,now,key)).toString('base64'))
   assert.equal(new Set(images).size,6)
 })
+
+it('stores a bounded greeting with stationery, hides the note in previews and restores it with the session', async () => {
+  const { env, ctx } = makeEnv()
+  const scan = await worker.fetch(
+    postJson('http://localhost/api/boop', { style: 'cat', ms: 980, device: 'card-sender' }),
+    env,
+    ctx,
+  )
+  const { token } = (await scan.json()) as { token: string }
+  const headers = { Authorization: 'Bearer ' + token }
+  const makeCard = (design: string, greeting: string) =>
+    worker.fetch(postJson('http://localhost/api/duel', { design, greeting, to: '  Jo  ', name: 'Sam' }, headers), env, ctx)
+  assert.equal((await makeCard('constructor', 'Hello')).status, 400)
+  const note = 'x'.repeat(180)
+  const first = (await (await makeCard('sky', note)).json()) as { id: string }
+  const session = await worker.fetch(new Request('http://localhost/api/session', { headers }), env, ctx)
+  const { duel } = (await session.json()) as { duel: { id: string; greeting: string; card: unknown } }
+  assert.equal(duel.id, first.id)
+  assert.equal(duel.greeting, note.slice(0, 160))
+  assert.deepEqual(duel.card, { design: 'sky', to: 'Jo' })
+  const second = (await (await makeCard('sky', 'A surprise')).json()) as { id: string }
+  const preview = async (id: string) => {
+    const response = await worker.fetch(new Request('http://localhost/api/og/duel/'+id+'.png'), env, ctx)
+    assert.equal(response.status, 200)
+    return Buffer.from(await response.arrayBuffer())
+  }
+  assert.deepEqual(await preview(first.id), await preview(second.id))
+})
+
+it('tracks multiple sent and received challenges with target labels, responder names, and batch lookup', async () => {
+  const { env, sqlite, ctx } = makeEnv()
+
+  const sender = (await (
+    await worker.fetch(
+      postJson('http://localhost/api/boop', { style: 'cat', ms: 1200, device: 'tracker-sender' }),
+      env,
+      ctx,
+    )
+  ).json()) as { token: string }
+  const senderAuth = { Authorization: 'Bearer ' + sender.token }
+
+  const d1 = (await (
+    await worker.fetch(
+      postJson(
+        'http://localhost/api/duel',
+        { name: 'Naval', target: 'Priya', greeting: 'Bet you can’t beat my time!' },
+        senderAuth,
+      ),
+      env,
+      ctx,
+    )
+  ).json()) as { id: string; target?: string; expires?: number; createdAt?: number }
+  assert.equal(d1.target, 'Priya')
+  assert.ok((d1.expires ?? 0) > Date.now())
+  assert.ok((d1.createdAt ?? 0) > 0)
+
+  const d2 = (await (
+    await worker.fetch(
+      postJson('http://localhost/api/duel', { name: 'Naval', target: 'Sam' }, senderAuth),
+      env,
+      ctx,
+    )
+  ).json()) as { id: string }
+
+  // Priya replies with her name and a faster time
+  const replyRes = (await (
+    await worker.fetch(
+      postJson('http://localhost/api/boop', {
+        style: 'bell',
+        ms: 850,
+        device: 'tracker-priya',
+        duel: d1.id,
+        name: 'Priya',
+      }),
+      env,
+      ctx,
+    )
+  ).json()) as { token: string; duel?: { id: string; replyName?: string } }
+  assert.equal(replyRes.duel?.id, d1.id)
+  assert.equal(replyRes.duel?.replyName, 'Priya')
+
+  // Sender's /api/duels lists both sent duels (one replied with replyName, one waiting)
+  const senderHistory = (await (
+    await worker.fetch(new Request('http://localhost/api/duels', { headers: senderAuth }), env, ctx)
+  ).json()) as { sent: { id: string; replyName?: string; target?: string }[]; received: unknown[] }
+  assert.equal(senderHistory.sent.length, 2)
+  assert.equal(senderHistory.received.length, 0)
+  const repliedItem = senderHistory.sent.find((d) => d.id === d1.id)
+  assert.equal(repliedItem?.replyName, 'Priya')
+  assert.equal(repliedItem?.target, 'Priya')
+
+  // Priya's /api/duels lists the duel she answered under received
+  const priyaHistory = (await (
+    await worker.fetch(
+      new Request('http://localhost/api/duels', {
+        headers: { Authorization: 'Bearer ' + replyRes.token },
+      }),
+      env,
+      ctx,
+    )
+  ).json()) as { sent: unknown[]; received: { id: string; name: string; replyName?: string }[] }
+  assert.equal(priyaHistory.sent.length, 0)
+  assert.equal(priyaHistory.received.length, 1)
+  assert.equal(priyaHistory.received[0].id, d1.id)
+  assert.equal(priyaHistory.received[0].name, 'Naval')
+  assert.equal(priyaHistory.received[0].replyName, 'Priya')
+
+  // Batch lookup returns only active non-expired duels
+  sqlite.prepare('UPDATE duels SET expires = ? WHERE id = ?').run(Date.now() - 1000, d2.id)
+  const lookup = (await (
+    await worker.fetch(
+      new Request(`http://localhost/api/duels/lookup?ids=${d1.id},${d2.id},missing999`),
+      env,
+      ctx,
+    )
+  ).json()) as { duels: { id: string }[] }
+  assert.deepEqual(
+    lookup.duels.map((d) => d.id),
+    [d1.id],
+  )
+
+  // Cross-device ownership detection on GET /api/duel/:id and cancel endpoint for unanswered duels
+  const d3 = (await (
+    await worker.fetch(
+      postJson('http://localhost/api/duel', { name: 'Naval', target: 'Alex' }, senderAuth),
+      env,
+      ctx,
+    )
+  ).json()) as { id: string }
+
+  const asOwner = (await (
+    await worker.fetch(new Request(`http://localhost/api/duel/${d3.id}`, { headers: senderAuth }), env, ctx)
+  ).json()) as { mine?: boolean }
+  assert.equal(asOwner.mine, true)
+
+  const asStranger = (await (
+    await worker.fetch(new Request(`http://localhost/api/duel/${d3.id}`), env, ctx)
+  ).json()) as { mine?: boolean }
+  assert.equal(asStranger.mine, undefined)
+
+  // Cannot cancel an already-answered duel
+  const cancelAnswered = await worker.fetch(
+    postJson(`http://localhost/api/duel/${d1.id}/cancel`, {}, senderAuth),
+    env,
+    ctx,
+  )
+  assert.equal(cancelAnswered.status, 404)
+
+  // Non-owner cannot cancel someone else's waiting duel
+  const cancelOther = await worker.fetch(
+    postJson(
+      `http://localhost/api/duel/${d3.id}/cancel`,
+      {},
+      { Authorization: 'Bearer ' + replyRes.token },
+    ),
+    env,
+    ctx,
+  )
+  assert.equal(cancelOther.status, 404)
+
+  // Owner can cancel their waiting duel and it disappears immediately
+  const cancelOk = await worker.fetch(
+    postJson(`http://localhost/api/duel/${d3.id}/cancel`, {}, senderAuth),
+    env,
+    ctx,
+  )
+  assert.equal(cancelOk.status, 200)
+  const afterCancel = await worker.fetch(new Request(`http://localhost/api/duel/${d3.id}`), env, ctx)
+  assert.equal(afterCancel.status, 404)
+
+  // Group races are included in /api/duels and /api/groups/lookup
+  const race = (await (
+    await worker.fetch(
+      postJson('http://localhost/api/group', { name: 'Naval', title: 'Friday Sprint' }, senderAuth),
+      env,
+      ctx,
+    )
+  ).json()) as { id: string }
+
+  const withGroups = (await (
+    await worker.fetch(new Request('http://localhost/api/duels', { headers: senderAuth }), env, ctx)
+  ).json()) as { groups: { id: string; title: string }[] }
+  assert.equal(withGroups.groups.length, 1)
+  assert.equal(withGroups.groups[0].id, race.id)
+
+  const gLookup = (await (
+    await worker.fetch(new Request(`http://localhost/api/groups/lookup?ids=${race.id},missing`), env, ctx)
+  ).json()) as { groups: { id: string }[] }
+  assert.deepEqual(
+    gLookup.groups.map((g) => g.id),
+    [race.id],
+  )
+})

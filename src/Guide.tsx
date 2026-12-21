@@ -20,239 +20,203 @@ export function Guide({
 
       <header className="panel inside guideHero">
         <Scope lab />
-        <div className="eyebrow">Probe lab / Field notes</div>
-        <h2>How does tapping a nose prove you're human?</h2>
+        <div className="eyebrow">Bots Can’t Boop</div>
+        <h2>How fast can you boop?</h2>
         <p>
-          The probes are easily impressed. A boop records a passkey check. It can’t prove who you
-          are or who wrote a message. Here’s what the scanner actually sees.
+          Tap the cat’s nose. Use Touch ID, Face ID or your PIN when your device asks. Your first
+          boop sets up a passkey.
         </p>
-        {demo && <p className="previewNote">This local demo skips the passkey prompt.</p>}
+        <p>
+          Your time starts when you tap and stops when you confirm. A shorter time wins. Your
+          browser remembers your best time and the toys you’ve tried.
+        </p>
+        {demo && <p className="previewNote">This demo skips the passkey check.</p>}
       </header>
 
       <section className="panel inside" aria-labelledby="guide-steps-heading">
-        <h2 id="guide-steps-heading">Four steps from tap to Meat Certificate</h2>
+        <h2 id="guide-steps-heading">What can I do after a round?</h2>
         <ol className="guideSteps">
           <li className="guideStep">
-            <span className="guideNum" aria-hidden="true">
-              1
-            </span>
+            <span className="guideNum">1</span>
             <div className="mini">
               <Sprite kind={holiday ? 'santa' : 'cat'} />
             </div>
             <div>
-              <h3>The alien probes deal a one-time ticket</h3>
+              <h3>Ping an AI chatbot</h3>
               <p>
-                When you tap, our Cloudflare Worker invents a random, single-use cryptographic
-                challenge that self-destructs in 3 minutes — and gets atomically deleted the
-                millisecond it’s used, so old boops can never be replayed.
+                Choose <strong>Ping an AI chatbot</strong> and tap <strong>Copy message</strong>.
+                Paste it into ChatGPT or another chatbot. It includes your score and a challenge
+                link.
               </p>
             </div>
           </li>
-
           <li className="guideStep">
-            <span className="guideNum" aria-hidden="true">
-              2
-            </span>
+            <span className="guideNum">2</span>
             <div className="mini">
               <Sprite kind="bell" />
             </div>
             <div>
-              <h3>Your device asks you to unlock it</h3>
+              <h3>Challenge a friend</h3>
               <p>
-                Your browser asks your phone or computer’s built-in passkey vault (FaceID, TouchID,
-                Windows Hello, Android fingerprint, or device PIN) to unlock a private key.{' '}
-                <strong>Your fingerprint or face scan never leaves your device</strong> — the
-                website never sees it.
+                Send a friend a link to beat your time. Keep the page open to see their result. They
+                can also choose <strong>I’m a bot, honestly</strong> and leave a note instead of
+                racing.
               </p>
             </div>
           </li>
-
           <li className="guideStep">
-            <span className="guideNum" aria-hidden="true">
-              3
-            </span>
+            <span className="guideNum">3</span>
             <div className="mini">
               <Sprite kind="arcade" />
             </div>
             <div>
-              <h3>Your chip signs the receipt</h3>
+              <h3>Start a group race</h3>
               <p>
-                Your device signs that exact one-time challenge with its private key and sends only
-                the signature back. The Worker verifies it against your saved public key, updates
-                the monotonic counter, and opens a 30-minute session.
+                Give your race a name and share the link in a group chat. Up to 25 players can join.
+                The scoreboard updates as each player posts a time. A bot note takes one spot.
               </p>
             </div>
           </li>
-
           <li className="guideStep">
-            <span className="guideNum" aria-hidden="true">
-              4
-            </span>
+            <span className="guideNum">4</span>
             <div className="mini">
               <Sprite kind="stamp" />
             </div>
             <div>
-              <h3>Freshness, duels, group roll-calls &amp; 1-to-1 links</h3>
+              <h3>Send a greeting card</h3>
               <p>
-                That single boop lets you send a <strong>Certified Human Holiday Card</strong> (
-                <code>/b/:id</code>), start a <strong>25-person Group Chat Roll-Call</strong> (
-                <code>/g/:id</code>), or claim a public <strong>Meat Certificate</strong> (
-                <code>ismadeofmeat.com/you</code>) that slowly spoils over 30 days unless you come
-                back to boop again!
+                Pick a design, write a message and copy the link. Your friend can open the card and
+                save it as an image without a passkey.
               </p>
             </div>
           </li>
         </ol>
       </section>
 
-      <section className="panel inside" aria-labelledby="guide-bots-heading">
-        <h2 id="guide-bots-heading">Why can't an AI agent or bot farm just click the button?</h2>
+      <section className="panel inside" aria-labelledby="guide-links-heading">
+        <h2 id="guide-links-heading">Who can see my link?</h2>
         <div className="guideGrid">
           <div className="guideCard">
-            <h3>A tap is only the beginning</h3>
+            <h3>Anyone who has it</h3>
             <p>
-              The server checks a WebAuthn response with user verification required. Sending a click
-              alone won’t complete the check.
+              Anyone with a card, challenge or race link can see the names, messages and times on
+              that page. Share it only with people you trust. These links expire after 7 days.
             </p>
           </div>
-
           <div className="guideCard">
-            <h3>Turnstile + mint caps</h3>
-            <p>Cloudflare Turnstile and registration limits make bulk sign-ups more difficult.</p>
-          </div>
-
-          <div className="guideCard">
-            <h3>1-to-1 anti-bio-reuse</h3>
+            <h3>One reply per card or challenge</h3>
             <p>
-              A certificate can point to one Bluesky DID and one public profile. Check where it
-              links before trusting a copy in someone’s bio.
-            </p>
-          </div>
-
-          <div className="guideCard">
-            <h3>Staling freshness</h3>
-            <p>
-              Certificates decay from <strong>Prime Cut</strong> → <strong>Pantry Temp</strong> →{' '}
-              <strong>Questionable</strong> → <strong>Check the Date</strong>, so abandoned or
-              bought accounts visibly go stale.
+              The first reply counts, even if it’s a bot note. Create a new link for each friend. To
+              share a link you already made, choose{' '}
+              <strong>Ping an AI chatbot with this link</strong> on the challenge page.
             </p>
           </div>
         </div>
       </section>
 
-      <section className="panel inside" aria-labelledby="guide-limits-heading">
-        <h2 id="guide-limits-heading">Honest limits — what a boop proves (and doesn't)</h2>
+      <section className="panel inside" aria-labelledby="guide-passkey-heading">
+        <h2 id="guide-passkey-heading">Why do I need a passkey?</h2>
         <div className="guideCompare">
           <div className="guideCard guideGood">
-            <h3>What it proves ✓</h3>
-            <ul>
-              <li>The server accepted a passkey response for the challenge.</li>
-              <li>The certificate records when the last successful boop occurred.</li>
-            </ul>
+            <h3>Just a confirmation tap — no account</h3>
+            <p>
+              We only use a passkey to confirm your tap — not to create an account or store personal
+              credentials. There are no passwords, emails, or logins, and your face, fingerprint,
+              PIN, and private key never leave your device.
+            </p>
+            <p>
+              Once you save a score, your temporary 30-minute session lets you create links or edit
+              your certificate.
+            </p>
           </div>
-
           <div className="guideCard guideLimit">
-            <h3>What it doesn't prove ✕</h3>
-            <ul>
-              <li>
-                Legal identity — a real human behind a passkey could still be a stranger or a
-                scammer.
-              </li>
-              <li>Whether a profile belongs to the booper or whether automation was involved.</li>
-              <li>Who typed a text message before or after booping.</li>
-              <li>
-                Official reflex speed — the millisecond timer comes from the browser and is just for
-                fun.
-              </li>
-            </ul>
+            <h3>What does the game check?</h3>
+            <p>
+              We check a one-time cryptographic signature before counting your boop. We can’t tell
+              who played, who wrote a message or whether a bot helped. Your browser measures your
+              time. Setup, connection speed and your device can affect it, so scores are just for
+              fun.
+            </p>
           </div>
         </div>
       </section>
 
-      <section className="panel inside" aria-labelledby="guide-abuse-heading">
-        <h2 id="guide-abuse-heading">Can someone else abuse your certificate link?</h2>
+      <section className="panel inside" aria-labelledby="guide-cert-heading">
+        <h2 id="guide-cert-heading">What’s a Meat Certificate?</h2>
         <div className="guideGrid">
           <div className="guideCard">
-            <h3>Can anyone hijack or refresh it?</h3>
+            <h3>A public trophy for your boops</h3>
             <p>
-              <strong>No.</strong> Public <code>ismadeofmeat.com/you</code> pages are strictly
-              read-only. Only your hardware passkey on <code>botscantboop.com</code> can refresh
-              your freshness timer, change your Bluesky DID, or update your profile link.
+              Choose a public name to get a page like <code>ismadeofmeat.com/alex</code>. Anyone can
+              see your best saved time, how many boops you’ve saved and when you last played.
             </p>
           </div>
-
           <div className="guideCard">
-            <h3>What if a bot pastes my link in its bio?</h3>
+            <h3>Why does it go stale?</h3>
             <p>
-              Because certificates are public URLs, a stranger could copy your link — which is why{' '}
-              <strong>Advanced</strong> lets you optionally bind <strong>one</strong> Bluesky DID
-              and <strong>one</strong> external profile URL (<code>rel="me"</code>). Visitors
-              clicking from an unrelated bot bio immediately spot the mismatch.
+              It shows how long it’s been since your last saved boop. You start at{' '}
+              <strong>Prime Cut</strong>. After a day it’s <strong>Pantry Temp</strong>, after a
+              week it’s <strong>Questionable</strong>, and after 30 days it’s{' '}
+              <strong>Check the Date</strong>.
             </p>
           </div>
-
           <div className="guideCard">
-            <h3>How do I verify someone live in a DM?</h3>
+            <h3>How do I get it back?</h3>
             <p>
-              Don’t rely on a static bio link alone — send a single-use <code>/b/:id</code> boop
-              card or <code>/g/:id</code> group roll-call. Copying someone else’s Meat Certificate
-              cannot answer a fresh live passkey challenge.
+              Boop with the same passkey. If your passkeys sync to a new device, choose{' '}
+              <strong>Use an existing passkey</strong> there. Saving a new score brings you back to{' '}
+              <strong>Prime Cut</strong>.
             </p>
           </div>
-
           <div className="guideCard">
-            <h3>Returning later or forgot your handle?</h3>
+            <h3>Can others change it?</h3>
             <p>
-              Just boop once on <code>botscantboop.com</code> (or tap{' '}
-              <strong>Use synced passkey</strong> on a new device). Your passkey automatically
-              retrieves your handle, refreshes it back to <strong>Prime Cut</strong>, and unlocks
-              your settings.
+              Sharing the link lets others view your certificate. Editing it requires your passkey.
+              You can add a Bluesky handle and a profile link. We don’t check who owns the profile.
             </p>
           </div>
         </div>
       </section>
 
       <section className="panel inside guideTech" aria-labelledby="guide-tech-heading">
-        <h2 id="guide-tech-heading">Privacy &amp; under the hood</h2>
-        <p>Built for curious minds who like peeking behind the curtain.</p>
+        <h2 id="guide-tech-heading">What happens when I boop?</h2>
         <ul>
           <li>
-            <strong>No email sign-up.</strong> The service stores public credential data, boop
-            records, and any public profile information or challenge messages you add.
+            <strong>No credentials or personal data stored:</strong> we don’t ask for an email,
+            password, or account. Your biometrics and private key stay strictly on your device — we
+            only store a random anonymous public key to verify your tap, plus any names, messages or
+            links you choose to share.
           </li>
           <li>
-            <strong>Invisible Turnstile privacy:</strong> First-time passkey registrations run an
-            invisible Cloudflare Turnstile check in accordance with Cloudflare’s{' '}
+            To limit spam, we use{' '}
             <a
               href="https://www.cloudflare.com/turnstile-privacy-policy/"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Turnstile Privacy Addendum ↗
-            </a>
-            .
+              Cloudflare Turnstile ↗
+            </a>{' '}
+            when you create a passkey. People on the same network may share a daily limit of three
+            new passkeys.
           </li>
           <li>
-            <strong>Real-time Server-Sent Events:</strong> Live duel replies (
-            <code>/api/duel/:id/stream</code>) and Group Roll-Calls (
-            <code>/api/group/:id/stream</code>) stream in real time with D1 cross-edge sync and
-            polling fallback.
+            Your browser uses WebAuthn to answer a one-time request from our server. The request
+            expires after three minutes. Your private key stays with your passkey provider.
           </li>
           <li>
-            <strong>Zero-dependency 1200×630 PNG cards:</strong> Every OpenGraph preview and
-            downloadable card is rendered directly inside the Cloudflare Worker from TrueType font
-            outlines — no headless browser needed.
+            The server sends replies and scores to the open page as they arrive. If the connection
+            drops, the page checks again every few seconds.
           </li>
           <li>
-            <strong>Synced passkey recovery:</strong> Discoverable WebAuthn credentials travel
-            across your devices so you can pick up your Meat Certificate on a new phone or laptop.
+            The server makes the image you see in link previews. Your browser draws the greeting
+            card you download.
           </li>
         </ul>
       </section>
 
       <div className="panel inside guideActions">
         <button type="button" className="primary" onClick={onBack}>
-          Go boop something →
+          Back to the game →
         </button>
         <a
           href="https://github.com/naval777/botscantboop"
@@ -270,7 +234,7 @@ export function Guide({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Terry Bisson’s 1991 classic, “They’re Made Out of Meat” ↗
+            Terry Bisson’s “They’re Made Out of Meat” ↗
           </a>
         </small>
       </div>
